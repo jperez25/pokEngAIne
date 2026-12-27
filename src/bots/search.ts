@@ -2,7 +2,7 @@
 // simultaneous-move game. Team preview and replacements reuse the L2 rules.
 import type {Bot} from './types.ts';
 import {seededRandom} from './random.ts';
-import {heuristicBot, moveScorer} from './heuristic.ts';
+import {heuristicBot, moveScorer, sensibleChoices} from './heuristic.ts';
 import {imagine, revealed} from './imagine.ts';
 import {solveMatrix} from './matrix.ts';
 import {evaluatePosition} from './position.ts';
@@ -16,10 +16,25 @@ export const SEARCH = {
   predictable: 0.5,
 };
 
-/** The highest-scoring choices, with their scores. */
-function shortlist(battle: any, side: number, legal: string[], size: number) {
+/**
+ * The highest-scoring choices, plus the best choice containing each action either Pokemon has.
+ * The quick scoring misjudges moves such as Fake Out, so every one of them gets simulated.
+ */
+export function shortlist(battle: any, side: number, legal: string[], size: number) {
   const score = moveScorer(battle, side);
-  return legal.map(choice => ({choice, score: score(choice)})).sort((a, b) => b.score - a.score).slice(0, size);
+  const ranked = legal.map(choice => ({choice, score: score(choice)})).sort((a, b) => b.score - a.score);
+  const picked = new Set(ranked.slice(0, size));
+  const covered = new Set<string>();
+  // Targets count as different actions; Mega Evolving does not.
+  const actions = (choice: string) => choice.split(', ').map((part, slot) => `${slot} ${part.replace(' mega', '')}`);
+  for (const entry of picked) actions(entry.choice).forEach(a => covered.add(a));
+  for (const entry of ranked) {
+    const fresh = actions(entry.choice).filter(a => !covered.has(a) && !a.includes('switch'));
+    if (!fresh.length) continue;
+    picked.add(entry);
+    actions(entry.choice).forEach(a => covered.add(a));
+  }
+  return ranked.filter(entry => picked.has(entry));
 }
 
 export function searchBot(seed: number): Bot {
@@ -37,7 +52,7 @@ export function searchBot(seed: number): Bot {
 
 function plan(battle: any, side: number, legal: string[], random: () => number): string {
   const foe = 1 - side;
-  const mine = shortlist(battle, side, legal, SEARCH.mine).map(c => c.choice);
+  const mine = shortlist(battle, side, sensibleChoices(battle, side, legal), SEARCH.mine).map(c => c.choice);
   const world = imagine(battle, side, random);
   const bench = world.sides[foe].pokemon;
   // We cannot plan around a switch to a Pokemon we have not seen.

@@ -3,41 +3,83 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pokEngAIne</title>
+<link rel="stylesheet" href="https://play.pokemonshowdown.com/style/font-awesome.css">
+<link rel="stylesheet" href="https://play.pokemonshowdown.com/style/battle.css">
 <style>
-  :root { color-scheme: light dark; --line: color-mix(in srgb, currentColor 20%, transparent); }
-  body { font: 15px/1.4 system-ui, sans-serif; max-width: 980px; margin: 0 auto; padding: 16px; }
-  h2 { font-size: 15px; margin: 16px 0 6px; }
-  select, button, input { font: inherit; padding: 6px 10px; }
+  :root { --line: #c9d0dc; }
+  body { font: 14px/1.4 Verdana, Helvetica, sans-serif; margin: 0; padding: 12px; background: #eef1f6; color: #222; }
+  h2 { font-size: 13px; margin: 14px 0 6px; }
+  select, button, input { font: inherit; padding: 5px 9px; }
+  button { cursor: pointer; border: 1px solid #99a; border-radius: 6px; background: linear-gradient(#fff, #dde); color: #222; }
+  button:disabled { cursor: default; opacity: .5; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .team { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-  .mon { border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 13px; }
-  .mon.active { border: 2px solid #3b82f6; }
-  .mon.out { opacity: .4; }
-  .mon.pick { cursor: pointer; }
-  .mon.chosen { background: color-mix(in srgb, #3b82f6 25%, transparent); }
-  .bar { height: 6px; background: var(--line); border-radius: 3px; margin: 4px 0; }
-  .bar i { display: block; height: 100%; background: #22c55e; border-radius: 3px; }
-  #log { border: 1px solid var(--line); border-radius: 8px; padding: 8px; height: 260px; overflow-y: auto; font-size: 13px; }
-  #log b { display: block; margin-top: 6px; }
-  #error { color: #dc2626; }
+  .main { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin-top: 10px; }
+  .left { width: 640px; }
+  .right { flex: 1 1 270px; min-width: 0; }
+  .right h2 { margin-top: 0; }
+  #note { display: block; box-sizing: border-box; width: 100%; margin-bottom: 6px; font: inherit; resize: vertical; }
+  #frame { position: relative; width: 640px; height: 360px; border: 1px solid var(--line); background: #fff; }
+  #battlelog { position: relative !important; height: 421px !important; margin-top: 8px; font-size: 12px;
+    top: 0 !important; left: 0 !important; width: auto !important; overflow-y: auto; border: 1px solid var(--line); background: #fff; }
+  .options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0; }
+  .move { min-height: 52px; text-align: left; border-width: 2px; }
+  .move small, .switch small { display: block; font-size: 11px; opacity: .75; }
+  .move.on, .switch.on, .toggle.on { outline: 3px solid #2563eb; }
+  .switch { display: flex; align-items: center; gap: 4px; text-align: left; }
+  .icon { display: inline-block; width: 40px; height: 30px; flex: none; }
+  .sheet { display: grid; grid-template-columns: repeat(6, minmax(130px, 1fr)); gap: 6px; overflow-x: auto; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 6px; font-size: 11px; background: #fff; overflow-wrap: anywhere; }
+  .card.out { opacity: .45; }
+  #error { color: #c0261f; }
 </style>
 <div class="row">
   <label>Your team <select id="mine"></select></label>
   <label>Bot team <select id="theirs"></select></label>
   <label>Bot <select id="bot"></select></label>
   <button id="start">New game</button>
+  <button id="skip">Skip animation</button>
   <a href="/replay" target="_blank">Watch replay</a>
 </div>
-<p id="status"></p>
-<h2>Opponent</h2><div class="team" id="foe"></div>
-<h2>You</h2><div class="team" id="you"></div>
-<h2 id="prompt"></h2>
-<div class="row" id="controls"></div>
-<p id="error"></p>
-<h2>Battle log</h2><div id="log"></div>
-<h2>Did the bot misplay?</h2>
-<div class="row"><input id="note" size="70" placeholder="What it did, and what you would have done"><button id="save">Save note</button></div>
+<div class="main">
+  <div class="left">
+    <div id="frame" class="battle"></div>
+    <p id="status"></p>
+    <h2 id="prompt"></h2>
+    <div id="controls"></div>
+    <p id="error"></p>
+  </div>
+  <div class="right">
+    <h2>Did the bot misplay?</h2>
+    <textarea id="note" rows="2" placeholder="What it did, and what you would have done"></textarea>
+    <button id="save">Save note</button>
+    <div id="battlelog" class="battle-log"></div>
+  </div>
+</div>
+<details open><summary>Team sheets</summary>
+  <h2>Opponent</h2><div class="sheet" id="foe"></div>
+  <h2>You</h2><div class="sheet" id="you"></div>
+</details>
+<script>window.exports = window;</script>
+<!-- Showdown's own battle renderer, the same files its replay pages load. Needs internet. -->
+<script src="https://play.pokemonshowdown.com/js/lib/ps-polyfill.js"></script>
+<script src="https://play.pokemonshowdown.com/config/config.js"></script>
+<script src="https://play.pokemonshowdown.com/js/lib/jquery-1.11.0.min.js"></script>
+<script src="https://play.pokemonshowdown.com/js/lib/html-sanitizer-minified.js"></script>
+<script src="https://play.pokemonshowdown.com/js/battle-sound.js"></script>
+<script src="https://play.pokemonshowdown.com/js/battledata.js"></script>
+<script src="https://play.pokemonshowdown.com/data/pokedex-mini.js"></script>
+<script src="https://play.pokemonshowdown.com/data/pokedex-mini-bw.js"></script>
+<script src="https://play.pokemonshowdown.com/data/graphics.js"></script>
+<script src="https://play.pokemonshowdown.com/data/pokedex.js"></script>
+<script src="https://play.pokemonshowdown.com/data/moves.js"></script>
+<script src="https://play.pokemonshowdown.com/data/abilities.js"></script>
+<script src="https://play.pokemonshowdown.com/data/items.js"></script>
+<script src="https://play.pokemonshowdown.com/data/teambuilder-tables.js"></script>
+<script src="https://play.pokemonshowdown.com/js/battle-tooltips.js"></script>
+<script src="https://play.pokemonshowdown.com/js/battle.js"></script>
 <script>
+// Wrapped so that nothing here replaces Showdown's globals, jQuery's $ above all.
+(() => {
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => {
   const node = document.createElement(tag);
@@ -45,7 +87,10 @@ const el = (tag, text, cls) => {
   if (cls) node.className = cls;
   return node;
 };
-let picks = [];
+const TYPES = {Normal: '#a8a878', Fire: '#f08030', Water: '#6890f0', Electric: '#f8d030', Grass: '#78c850', Ice: '#98d8d8',
+  Fighting: '#c03028', Poison: '#a040a0', Ground: '#e0c068', Flying: '#a890f0', Psychic: '#f85888', Bug: '#a8b820',
+  Rock: '#b8a038', Ghost: '#705898', Dragon: '#7038f8', Dark: '#705848', Steel: '#b8b8d0', Fairy: '#ee99ac'};
+let game = null, scene = null, shown = 0, shownGame = '', picks = [], chosen = [], mega = false, pending = null, busy = false;
 
 async function api(path, data) {
   $('error').textContent = '';
@@ -55,104 +100,184 @@ async function api(path, data) {
   return result;
 }
 
-// Buttons stay disabled while the bot is thinking.
 async function send(path, data) {
+  if (busy) return;
+  busy = true;
   $('status').textContent = 'Bot is thinking…';
-  document.querySelectorAll('button').forEach(b => b.disabled = true);
+  $('controls').replaceChildren();
   try { render(await api(path, data)); }
-  catch { $('status').textContent = ''; }
-  finally { document.querySelectorAll('button').forEach(b => b.disabled = false); }
+  catch { if (game) render(game); else $('status').textContent = ''; }
+  finally { busy = false; }
 }
 
-function card(p, onclick, chosen) {
-  const node = el('div', undefined, 'mon' + (p.active ? ' active' : '') + (p.hp === 0 ? ' out' : '') +
-    (onclick ? ' pick' : '') + (chosen ? ' chosen' : ''));
-  node.append(el('strong', (chosen ? chosen + '. ' : '') + p.species));
-  const bar = el('div', undefined, 'bar'), fill = el('i');
-  fill.style.width = p.hp + '%';
-  bar.append(fill);
-  node.append(bar);
-  node.append(el('div', p.unseen ? 'not seen yet' : (p.exact || p.hp + '%') + (p.status ? ' · ' + p.status : '')));
-  if (p.boosts.length) node.append(el('div', p.boosts.join(', ')));
-  node.append(el('div', [p.item, p.ability, p.nature].filter(Boolean).join(' · ')));
-  node.append(el('div', p.moves.join(' / ')));
-  if (onclick) node.onclick = onclick;
+/** Feeds only the new lines to Showdown's renderer, so each turn animates once. */
+function animate(next) {
+  if (!window.Battle) { $('error').textContent = 'Could not load the Showdown renderer. Check your connection.'; return; }
+  const fresh = next.id !== shownGame;
+  if (fresh) {
+    if (scene) scene.destroy();
+    $('frame').replaceChildren();
+    $('battlelog').replaceChildren();
+    scene = new Battle({id: 'local', $frame: $j('#frame'), $logFrame: $j('#battlelog'), log: [], isReplay: false, paused: false});
+    scene.setMute(true);
+    shown = 0;
+    shownGame = next.id;
+  }
+  const catchingUp = fresh && next.turn > 0;
+  for (const line of next.protocol.slice(shown)) scene.add(line);
+  shown = next.protocol.length;
+  if (catchingUp) scene.seekTurn(Infinity);
+}
+
+const icon = species => {
+  const node = el('span', '', 'icon');
+  if (window.Dex) node.setAttribute('style', Dex.getPokemonIcon(species));
+  return node;
+};
+
+function button(cls, onclick, ...content) {
+  const node = el('button', undefined, cls);
+  node.append(...content);
+  node.onclick = onclick;
   return node;
 }
 
-function describe(line) {
-  const [, kind, a = '', b = '', c = ''] = line.split('|');
-  const who = s => s.replace(/^p1[ab]?: /, 'Your ').replace(/^p2[ab]?: /, 'Foe ');
-  const text = {
-    move: `${who(a)} used ${b}${c ? ' on ' + who(c) : ''}`, switch: `${who(a)} switched in`, drag: `${who(a)} was dragged in`,
-    '-damage': `${who(a)}: ${b}`, '-heal': `${who(a)} healed: ${b}`, faint: `${who(a)} fainted`,
-    '-status': `${who(a)} status: ${b}`, '-boost': `${who(a)} ${b} +${c}`, '-unboost': `${who(a)} ${b} -${c}`,
-    '-supereffective': 'Super effective', '-resisted': 'Not very effective', '-crit': 'Critical hit',
-    '-miss': `${who(a)} missed`, '-fail': `It failed`, '-immune': `${who(a)} is immune`, cant: `${who(a)} could not move (${b})`,
-    '-mega': `${who(a)} Mega Evolved`, '-weather': line.includes('[upkeep]') ? '' : `Weather: ${a}`,
-    '-fieldstart': a, '-sidestart': `${a.replace(/^p1.*/, 'Your side').replace(/^p2.*/, 'Foe side')}: ${b}`,
-    '-singleturn': `${who(a)}: ${b}`, '-ability': `${who(a)}: ${b}`, '-enditem': `${who(a)} used up ${b}`,
-    win: `${a} won`,
-  };
-  return text[kind];
+function card(p) {
+  const node = el('div', undefined, 'card' + (p.hp === 0 ? ' out' : ''));
+  node.append(icon(p.species), el('strong', p.species));
+  node.append(el('div', p.unseen ? 'not seen yet' : (p.exact || p.hp + '%') + (p.status ? ' · ' + p.status : '')));
+  node.append(el('div', [p.item, p.ability, p.nature].filter(Boolean).join(' · ')));
+  node.append(el('div', p.moves.join(' / ')));
+  return node;
 }
 
-function render(game) {
-  $('status').textContent = game.winner ? `Game over: ${game.winner} won.` :
-    [`Turn ${game.turn}`, game.weather, game.terrain, game.trickRoom && 'Trick Room',
-      ...game.sides.flatMap((s, i) => s.conditions.map(c => (i ? 'foe ' : 'your ') + c))].filter(Boolean).join(' · ');
-  picks = [];
-  const drawTeams = () => {
-    $('foe').replaceChildren(...game.sides[1].pokemon.map(p => card(p)));
-    $('you').replaceChildren(...game.sides[0].pokemon.map((p, i) => card(p,
-      game.phase === 'preview' ? () => {
-        const at = picks.indexOf(i + 1);
-        if (at >= 0) picks.splice(at, 1); else if (picks.length < 4) picks.push(i + 1);
-        drawTeams();
-      } : null, picks.indexOf(i + 1) + 1)));
-  };
-  drawTeams();
+// ---- choosing actions, one Pokemon at a time, like Showdown ----
+
+/** Options for the current slot that still fit what was already chosen. */
+function available(slot) {
+  const prefix = chosen.join(', ');
+  return game.slots[slot].filter(o => game.legal.some(c => {
+    const parts = c.split(', ');
+    return parts.slice(0, slot).join(', ') === prefix && parts[slot] === o.value;
+  }));
+}
+
+function choose(value) {
+  chosen.push(value);
+  mega = false;
+  pending = null;
+  if (chosen.length === game.slots.length) return send('/api/choose', {choice: chosen.join(', ')});
+  drawControls();
+}
+
+function reset() { chosen = []; picks = []; mega = false; pending = null; drawControls(); }
+
+function drawPreview() {
+  $('prompt').textContent = 'Click four Pokémon in order. The first two lead.';
+  const grid = el('div', undefined, 'options');
+  game.sides[0].pokemon.forEach((p, i) => {
+    const at = picks.indexOf(i + 1);
+    grid.append(button('switch' + (at >= 0 ? ' on' : ''), () => {
+      if (at >= 0) picks.splice(at, 1); else if (picks.length < 4) picks.push(i + 1);
+      drawControls();
+    }, icon(p.species), el('span', (at >= 0 ? at + 1 + '. ' : '') + p.species)));
+  });
+  const start = button('', () => send('/api/choose', {choice: 'team ' + picks.join('')}), 'Start battle');
+  start.disabled = picks.length !== 4;
+  $('controls').replaceChildren(grid, start);
+}
+
+function drawControls() {
   const controls = $('controls');
   controls.replaceChildren();
-  $('prompt').textContent = {preview: 'Click four in order. The first two lead.', move: 'Choose your actions', switch: 'Choose replacements', over: ''}[game.phase];
-  if (game.phase !== 'over') {
-    const selects = game.slots.map(options => {
-      const select = el('select');
-      for (const o of options) select.append(new Option(o.label, o.value));
-      return select;
-    });
-    const go = el('button', 'Confirm');
-    go.onclick = () => {
-      if (game.phase === 'preview') {
-        if (picks.length !== 4) { $('error').textContent = 'Pick four Pokémon first.'; return; }
-        return send('/api/choose', {choice: 'team ' + picks.join('')});
-      }
-      send('/api/choose', {choice: selects.map(s => s.value).join(', ')});
-    };
-    controls.append(...selects, go);
+  $('prompt').textContent = '';
+  if (!game || game.phase === 'over') return;
+  if (game.phase === 'preview') return drawPreview();
+
+  // Slots with nothing to decide are filled in automatically.
+  while (chosen.length < game.slots.length) {
+    const only = available(chosen.length);
+    if (only.length !== 1 || only[0].kind !== 'pass') break;
+    chosen.push('pass');
   }
-  const lines = game.log.map(line => {
-    if (line.startsWith('|turn|')) return el('b', 'Turn ' + line.split('|')[2]);
-    const text = describe(line);
-    return text ? el('div', text) : null;
-  }).filter(Boolean);
-  $('log').replaceChildren(...lines);
-  $('log').scrollTop = $('log').scrollHeight;
+  if (chosen.length === game.slots.length) return send('/api/choose', {choice: chosen.join(', ')});
+
+  const slot = chosen.length;
+  const options = available(slot);
+  $('prompt').textContent = `What will ${options[0].who || 'your next Pokémon'} do?`;
+  const moves = options.filter(o => o.kind === 'move');
+  const switches = options.filter(o => o.kind === 'switch');
+
+  if (moves.length) {
+    const grid = el('div', undefined, 'options');
+    for (const name of new Set(moves.map(o => o.name))) {
+      const variants = moves.filter(o => o.name === name && !!o.mega === mega);
+      const sample = variants[0] || moves.find(o => o.name === name);
+      const node = button('move' + (pending === name ? ' on' : ''), () => {
+        if (variants.length === 1) return choose(variants[0].value);
+        pending = name;
+        drawControls();
+      }, el('strong', name), el('small', `${sample.type} · ${sample.category} · PP ${sample.pp}/${sample.maxpp}`));
+      node.style.background = `color-mix(in srgb, ${TYPES[sample.type] || '#aaa'} 45%, white)`;
+      node.style.borderColor = TYPES[sample.type] || '#999';
+      node.disabled = !variants.length;
+      grid.append(node);
+    }
+    controls.append(grid);
+    if (moves.some(o => o.mega)) {
+      controls.append(button('toggle' + (mega ? ' on' : ''), () => { mega = !mega; pending = null; drawControls(); }, 'Mega Evolve'));
+    }
+    if (pending) {
+      const targets = el('div', undefined, 'row');
+      targets.append(el('span', `${pending} →`));
+      for (const o of moves.filter(o => o.name === pending && !!o.mega === mega)) {
+        targets.append(button('', () => choose(o.value), o.target || 'Use'));
+      }
+      controls.append(targets);
+    }
+  }
+  if (switches.length) {
+    controls.append(el('h2', 'Switch'));
+    const grid = el('div', undefined, 'options');
+    for (const o of switches) {
+      grid.append(button('switch', () => choose(o.value), icon(o.name), el('span', `${o.name} ${o.hp}%`)));
+    }
+    controls.append(grid);
+  }
+  for (const o of options.filter(o => o.kind === 'pass')) controls.append(button('', () => choose(o.value), 'No action'));
+  if (chosen.length) controls.append(button('', reset, '← Back'));
+}
+
+function render(next) {
+  game = next;
+  busy = false;
+  try { animate(next); } catch (error) {
+    console.error(error);
+    $('error').textContent = `The animation failed (${error.message}). The buttons and the saved log still work.`;
+  }
+  $('status').textContent = next.winner ? `Game over: ${next.winner} won.` : `Turn ${next.turn}`;
+  $('foe').replaceChildren(...next.sides[1].pokemon.map(card));
+  $('you').replaceChildren(...next.sides[0].pokemon.map(card));
+  reset();
 }
 
 $('start').onclick = () => send('/api/new', {mine: $('mine').value, theirs: $('theirs').value, bot: $('bot').value});
+$('skip').onclick = () => scene?.seekTurn(Infinity);
 $('save').onclick = async () => {
   if (!$('note').value.trim()) return;
   await api('/api/note', {note: $('note').value});
   $('note').value = '';
   $('status').textContent = 'Note saved.';
 };
+const $j = selector => window.jQuery(selector);
 api('/api/setup').then(setup => {
   for (const id of ['mine', 'theirs']) for (const t of setup.teams) $(id).append(new Option(t.name, t.id));
   $('mine').value = 'charizard-psyspam.txt';
   $('theirs').value = 'charizard-rain.txt';
   for (const b of setup.bots) $('bot').append(new Option(b, b));
+  $('bot').value = 'search';
   if (setup.game) render(setup.game);
 });
+})();
 </script>
 </html>

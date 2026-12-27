@@ -5,6 +5,8 @@ import {cloneBattle, createBattle, playGame} from '../src/engine/battle.ts';
 import {legalChoices} from '../src/engine/choices.ts';
 import {BOTS} from '../src/bots/index.ts';
 import {firstChance} from '../src/bots/view.ts';
+import {shortlist} from '../src/bots/search.ts';
+import {sensibleChoices} from '../src/bots/heuristic.ts';
 
 const teams: [any[], any[]] = [loadTeam('teams/charizard-psyspam.txt'), loadTeam('teams/charizard-rain.txt')];
 
@@ -57,4 +59,27 @@ test('looking ahead does not change the real battle', () => {
   const before = state();
   BOTS.search(3).choose(battle, 0, legalChoices(battle, 0));
   assert.equal(state(), before);
+});
+
+test('the search simulates every move, including ones the quick scoring dislikes', () => {
+  const battle = createBattle(teams, [1, 2, 3, 4]);
+  battle.choose('p1', 'team 5612'); // Indeedee and Whimsicott lead
+  battle.choose('p2', 'team 1234');
+  const legal = legalChoices(battle, 0);
+  const listed = shortlist(battle, 0, legal, 2).map(c => c.choice);
+  for (const slot of [0, 1]) {
+    const moves = (list: string[]) => new Set(list.map(c => c.split(', ')[slot]).filter(a => a.startsWith('move')));
+    assert.deepEqual([...moves(listed)].sort(), [...moves(legal)].sort());
+  }
+});
+
+test('no Protect when it only delays a loss', () => {
+  const battle = createBattle(teams, [1, 2, 3, 4]);
+  battle.choose('p1', 'team 1234');
+  battle.choose('p2', 'team 1234');
+  const legal = legalChoices(battle, 0);
+  assert.ok(sensibleChoices(battle, 0, legal).some(c => c.includes('move 4')));
+  for (const p of battle.p1.pokemon.slice(1)) p.fainted = true;
+  battle.field.weather = battle.field.terrain = '';
+  assert.ok(!sensibleChoices(battle, 0, ['move 1, pass', 'move 4, pass']).includes('move 4, pass'));
 });

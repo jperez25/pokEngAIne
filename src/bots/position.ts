@@ -3,7 +3,7 @@ import {active, bestAttack, estimator, firstChance, hpFraction} from './view.ts'
 import {revealed} from './imagine.ts';
 
 export const POSITION = {
-  alive: 1, hp: 1, status: 0.25, boost: 0.1, tailwind: 0.3, screen: 0.2, pressure: 0.35, speed: 0.15, win: 20,
+  alive: 1, hp: 1, status: 0.25, boost: 0.2, tailwind: 0.3, screen: 0.2, pressure: 0.35, speed: 0.15, win: 20,
 };
 
 export function evaluatePosition(battle: any, viewer: number): number {
@@ -24,14 +24,25 @@ function material(battle: any, side: number, viewer: number): number {
     total += POSITION.alive + POSITION.hp * (unseen ? 1 : hpFraction(battle, p, viewer));
     if (p.status) total -= POSITION.status * (p.status === 'slp' || p.status === 'frz' ? 1.5 : 1);
     if (p.isActive) {
-      const boosts = Object.values<number>(p.boosts).reduce((a, b) => a + b, 0);
-      total += POSITION.boost * Math.max(-4, Math.min(4, boosts));
+      // A boost is only as good as the health left to use it.
+      const stages = usefulStages(battle, p);
+      total += POSITION.boost * Math.max(-4, Math.min(4, stages)) * (stages > 0 ? hpFraction(battle, p, viewer) : 1);
     }
   }
   const conditions = own.sideConditions;
   if (conditions.tailwind) total += POSITION.tailwind * (conditions.tailwind.duration / 4);
   for (const screen of ['reflect', 'lightscreen', 'auroraveil']) if (conditions[screen]) total += POSITION.screen;
   return total;
+}
+
+/** Boost stages that matter to this Pokemon: Attack means nothing to a special attacker. */
+function usefulStages(battle: any, p: any): number {
+  const moves = p.moveSlots.map((m: any) => battle.dex.moves.get(m.id));
+  const physical = moves.some((m: any) => m.category === 'Physical' && m.id !== 'bodypress');
+  const special = moves.some((m: any) => m.category === 'Special');
+  const {atk, def, spa, spd, spe} = p.boosts;
+  return (physical ? atk : 0) + (special ? spa : 0) + def + spd + spe +
+    (moves.some((m: any) => m.id === 'bodypress') ? def : 0);
 }
 
 /** Who threatens more next turn, and who gets to act first. */

@@ -5,6 +5,7 @@ import {BOTS} from '../bots/index.ts';
 import {loadPool} from '../data/pool.ts';
 import {loadTeam} from '../engine/team.ts';
 import {Game, publicLog} from './game.ts';
+import {saveGame} from './transcript.ts';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const pool = existsSync('data/teams.json') ? loadPool().sort((a, b) => a.bestPlacing - b.bestPlacing || b.wins - a.wins) : [];
@@ -68,6 +69,7 @@ createServer(async (request, response) => {
     }
     if (path === '/api/choose' && game) {
       game.play(String((await body(request)).choice));
+      saveGame(game);
       return json(game.view());
     }
     if (path === '/api/note' && game) {
@@ -76,7 +78,7 @@ createServer(async (request, response) => {
       // Saved with the full log so the position can be studied later.
       appendFileSync('logs/feedback.jsonl', JSON.stringify({
         time: new Date().toISOString(), bot: game.botName, turn: game.battle.turn,
-        note: String(note), log: publicLog(game.battle.log),
+        note: String(note), log: publicLog(game.battle.log), record: game.record,
       }) + '\n');
       return json({saved: true});
     }

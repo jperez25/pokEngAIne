@@ -30,9 +30,28 @@ export function heuristicBot(seed: number): Bot {
           sum + (a.kind === 'switch' ? matchupAgainst(battle, side, estimate, a.pokemon, active(battle, 1 - side)) : 0), 0),
         random);
       }
-      return pickBest(legal, moveScorer(battle, side, estimate), random);
+      return pickBest(sensibleChoices(battle, side, legal), moveScorer(battle, side, estimate), random);
     },
   };
+}
+
+const TIMED = ['tailwind', 'reflect', 'lightscreen', 'auroraveil'];
+
+/**
+ * Drops Protect when it only postpones the loss: straight after another one (it usually fails), or
+ * with no partner and no timer to wait out.
+ */
+export function sensibleChoices(battle: any, side: number, legal: string[]): string[] {
+  const own = battle.sides[side];
+  const foe = battle.sides[1 - side];
+  const alone = own.pokemon.filter((p: any) => !p.fainted).length === 1;
+  const waiting = !!battle.field.pseudoWeather.trickroom || !!battle.field.terrain || !!battle.field.weather ||
+    TIMED.some(c => foe.sideConditions[c]) || active(battle, 1 - side).some(p => p.status === 'brn' || p.status === 'psn' || p.status === 'tox');
+  const kept = legal.filter(choice => parseChoice(battle, side, choice).every(a => {
+    if (a.kind !== 'move' || !PROTECT.has(a.move.id)) return true;
+    return !own.active[a.slot].volatiles.stall && !(alone && !waiting);
+  }));
+  return kept.length ? kept : legal;
 }
 
 /** Scores one side's joint choices for the current turn, without simulating it. */
@@ -215,7 +234,10 @@ function supportValue(
   if (id === 'partingshot') return WEIGHTS.status;
   if (a.move.boosts && a.move.target === 'self') {
     const maxed = Object.keys(a.move.boosts).every(stat => user.boosts[stat] >= 2);
-    return maxed ? -0.2 : WEIGHTS.setup * hpFraction(battle, user, side);
+    if (maxed) return -0.2;
+    const estimate = estimator(battle, side);
+    const risk = Math.max(0, ...foes.map(f => bestAttack(battle, estimate, f, user).ko));
+    return WEIGHTS.setup * 2 * hpFraction(battle, user, side) * (1 - risk);
   }
   if (a.move.heal) return 0.8 * Math.min(0.5, 1 - hpFraction(battle, user, side)) - 0.05;
   // Protect-style and redirection moves are scored through the damage they prevent.

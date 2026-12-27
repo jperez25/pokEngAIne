@@ -20,6 +20,8 @@ Needs Node 26 or later and git.
     npm run ui                                  # play against a bot at http://localhost:8080
     npm test
 
+Games played on the page are saved to `logs/games/`: `.txt` to read, `.json` for bots and tools.
+
 Tournament teams come from the public [Limitless TCG API](https://docs.limitlesstcg.com/developer.html).
 
 Pokémon is a trademark of Nintendo, Game Freak and Creatures. This is an unofficial fan project.

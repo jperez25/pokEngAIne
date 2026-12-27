@@ -3,10 +3,12 @@ import {randomBot} from './random.ts';
 import {maxDamageBot} from './max-damage.ts';
 import {heuristicBot} from './heuristic.ts';
 import {searchBot} from './search.ts';
+import {searchBot as previousBot} from '../bots-prev/search.ts';
 
 export const BOTS: Record<string, (seed: number) => Bot> = {
   random: randomBot,
   'max-damage': maxDamageBot,
   heuristic: heuristicBot,
   search: searchBot,
+  previous: previousBot,
 };
