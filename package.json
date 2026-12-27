@@ -1,0 +1,16 @@
+{
+  "name": "pokengaine",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "sh scripts/setup.sh",
+    "battle": "node src/cli/battle.ts",
+    "calc": "node src/cli/calc.ts",
+    "test": "node --test 'test/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26",
+    "typescript": "^6"
+  }
+}
