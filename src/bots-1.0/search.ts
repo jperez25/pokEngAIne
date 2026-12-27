@@ -26,7 +26,7 @@ export function searchBot(seed: number): Bot {
   const random = seededRandom(seed);
   const rules = heuristicBot(seed + 1);
   return {
-    name: 'search',
+    name: 'search_1.0',
     choose(battle, side, legal) {
       const request = battle.sides[side].activeRequest;
       if (request.teamPreview || request.forceSwitch || legal.length === 1) return rules.choose(battle, side, legal);

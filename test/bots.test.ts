@@ -10,9 +10,9 @@ import {sensibleChoices} from '../src/bots/heuristic.ts';
 
 const teams: [any[], any[]] = [loadTeam('teams/charizard-psyspam.txt'), loadTeam('teams/charizard-rain.txt')];
 
-for (const name of ['max-damage', 'heuristic', 'search']) {
+for (const name of ['max-damage', 'heuristic', 'search_3.0']) {
   test(`${name} finishes games`, () => {
-    for (let seed = 1; seed <= (name === 'search' ? 4 : 20); seed++) {
+    for (let seed = 1; seed <= (name === 'search_3.0' ? 4 : 20); seed++) {
       const result = playGame(createBattle(teams, [seed, 2, 3, 4]), [BOTS[name](seed), BOTS[name](seed + 1)]);
       assert.notEqual(result.winner, null);
     }
@@ -57,7 +57,7 @@ test('looking ahead does not change the real battle', () => {
   const state = () => JSON.stringify([battle.turn, battle.log.length, battle.prng.getSeed(),
     [...battle.p1.pokemon, ...battle.p2.pokemon].map((p: any) => [p.hp, p.maxhp, p.storedStats, p.set.evs])]);
   const before = state();
-  BOTS.search(3).choose(battle, 0, legalChoices(battle, 0));
+  BOTS['search_3.0'](3).choose(battle, 0, legalChoices(battle, 0));
   assert.equal(state(), before);
 });
 
