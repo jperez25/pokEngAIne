@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readLog} from '../src/analyzer/record.ts';
 import {describe} from '../src/analyzer/opponent.ts';
+import {alwaysBring} from '../src/analyzer/bring.ts';
 import {report} from '../src/analyzer/report.ts';
 
 const LOG = [
@@ -49,6 +50,14 @@ test('styles come from moves, abilities and Mega forms', () => {
     {species: 'Farigiraf', item: '', ability: 'Armor Tail', moves: ['Trick Room']},
   ]);
   assert.deepEqual(styles.sort(), ['Sun', 'Trick Room']);
+});
+
+test('a forced Pokemon is always among the four offered', () => {
+  const offered: string[][] = [];
+  const bot = alwaysBring({name: 'first', choose: (_b, _s, legal) => (offered.push(legal), legal[0])}, [4]);
+  const battle = {sides: [{activeRequest: {teamPreview: true}}]};
+  assert.equal(bot.choose(battle, 0, ['team 1234', 'team 1235', 'team 5612']), 'team 1235');
+  assert.deepEqual(offered[0], ['team 1235', 'team 5612']);
 });
 
 test('the report counts who was brought', () => {

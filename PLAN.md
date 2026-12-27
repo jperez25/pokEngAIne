@@ -25,7 +25,8 @@ Command line first. Replay viewer and UI later.
 - `search_2.0` (fixes from play notes) beats `search_1.0` 55.8% ± 3.1 over 1000 games with `--vary-speed`, at under 1 game/s.
 - `search_3.0` is the version in development (`src/bots`). Older versions are frozen in `src/bots-1.0` and `src/bots-2.0`.
 - Play page: `npm run ui`. Misplay notes are saved to `logs/feedback.jsonl`.
-- Analyzer, first version: `npm run analyze -- teams/mine.txt [bot]` writes a report to `logs/analysis/`. With `heuristic` on both sides (2000 games): `las-vegas-mc` wins about 56%, `charizard-trickroom` about 44%. Not yet checked against `search_3.0`.
+- Analyzer, first version: `npm run analyze -- teams/mine.txt [bot]` writes a report to `logs/analysis/`. With `heuristic` on both sides (2000 games): `las-vegas-mc` wins about 58%, `charizard-trickroom` about 54%. Not yet checked against `search_3.0`.
+- Team preview now judges Mega forms and weather abilities (it used base forms). The new `heuristic` beats the old one 54.2% ± 1.1 over 6000 games with `--vary-speed`; strong-weak is unchanged at 53.7% ± 1.9. `search_3.0` shares this preview, so its earlier benchmark numbers are from before the change.
 - Next: fix misplays from the notes, learn spreads from observed turn order and damage, speed up L3.
 - Stat points are not published. Pool teams use guessed spreads, which the bots also guess, so use `--vary-speed`.
 

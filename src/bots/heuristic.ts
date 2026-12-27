@@ -24,7 +24,7 @@ export function heuristicBot(seed: number): Bot {
     choose(battle, side, legal) {
       const request = battle.sides[side].activeRequest;
       const estimate = estimator(battle, side);
-      if (request.teamPreview) return choosePreview(battle, side, estimate, legal, random);
+      if (request.teamPreview) return choosePreview(battle, side, legal, random);
       if (request.forceSwitch) {
         return pickBest(legal, choice => parseChoice(battle, side, choice).reduce((sum, a) =>
           sum + (a.kind === 'switch' ? matchupAgainst(battle, side, estimate, a.pokemon, active(battle, 1 - side)) : 0), 0),
@@ -261,21 +261,96 @@ function matchupAgainst(battle: any, side: number, estimate: Estimate, mine: any
 
 const LEAD_MOVES: Record<string, number> = {fakeout: 0.25, tailwind: 0.3, trickroom: 0.25, followme: 0.15, ragepowder: 0.15};
 
-/** Bring the four that together answer the most opponents, and lead the pair that starts best. */
-function choosePreview(
-  battle: any, side: number, estimate: Estimate, legal: string[], random: () => number,
-): string {
+const WEATHER_ABILITY: Record<string, string> = {
+  drought: 'sunnyday', drizzle: 'raindance', sandstream: 'sandstorm', snowwarning: 'snowscape',
+};
+
+const TERRAIN_ABILITY: Record<string, string> = {
+  grassysurge: 'grassyterrain', electricsurge: 'electricterrain', psychicsurge: 'psychicterrain', mistysurge: 'mistyterrain',
+};
+
+const ORB_STATUS: Record<string, string> = {toxicorb: 'tox', flameorb: 'brn'};
+
+/** Abilities that stop Intimidate from lowering Attack. */
+const UNSHAKEN = new Set([
+  'clearbody', 'whitesmoke', 'fullmetalbody', 'hypercutter', 'innerfocus', 'oblivious', 'owntempo', 'scrappy', 'mirrorarmor',
+]);
+
+/** Gives a Pokemon the status its orb will, and the stat changes that facing `other` brings. */
+function open(battle: any, p: any, other: any): void {
+  const status = ORB_STATUS[p.item];
+  if (status && !p.status && battle.dex.getImmunity(status, p) && !(status === 'tox' && p.ability === 'immunity')) {
+    p.status = status;
+  }
+  if (other.ability !== 'intimidate' || UNSHAKEN.has(p.ability) || p.item === 'clearamulet') return;
+  const boosts = {...p.boosts};
+  if (p.ability === 'contrary' || p.ability === 'guarddog') boosts.atk += 1;
+  else boosts.atk -= 1;
+  if (p.ability === 'defiant') boosts.atk += 2;
+  if (p.ability === 'competitive') boosts.spa += 2;
+  p.boosts = boosts;
+}
+
+/** Runs `judge` as if these Pokemon had already Mega Evolved, then puts them back. */
+function asMega<T>(battle: any, pokemon: any[], judge: () => T): T {
+  const before = pokemon.map(p => ({p, species: p.species, ability: p.ability}));
+  try {
+    for (const p of pokemon) {
+      if (!p.canMegaEvo) continue;
+      p.species = battle.dex.species.get(p.canMegaEvo);
+      p.ability = battle.toID(p.species.abilities[0]);
+    }
+    return judge();
+  } finally {
+    for (const {p, species, ability} of before) Object.assign(p, {species, ability});
+  }
+}
+
+/** How one Pokemon fares against each opponent, with what either of them sets off on arrival. */
+function previewRow(battle: any, side: number, mine: any, foes: any[]): number[] {
+  const {weather, terrain} = battle.field;
+  return foes.map(foe => {
+    const before = [mine, foe].map(p => ({p, status: p.status, boosts: p.boosts}));
+    try {
+      battle.field.weather = WEATHER_ABILITY[mine.ability] ?? WEATHER_ABILITY[foe.ability] ?? weather;
+      battle.field.terrain = TERRAIN_ABILITY[mine.ability] ?? TERRAIN_ABILITY[foe.ability] ?? terrain;
+      open(battle, mine, foe);
+      open(battle, foe, mine);
+      // A new estimator each time, because its cache does not know about these changes.
+      return matchupAgainst(battle, side, estimator(battle, side), mine, [foe]);
+    } finally {
+      Object.assign(battle.field, {weather, terrain});
+      for (const {p, status, boosts} of before) Object.assign(p, {status, boosts});
+    }
+  });
+}
+
+/**
+ * Bring the four that together answer the most opponents, and lead the pair that starts best.
+ * Only one of the four can Mega Evolve, so the others with a stone are judged in their base form.
+ */
+function choosePreview(battle: any, side: number, legal: string[], random: () => number): string {
   const mine: any[] = battle.sides[side].pokemon;
   const foes: any[] = battle.sides[1 - side].pokemon; // the whole six, as shown at preview
-  const table = mine.map(m => foes.map(f => matchupAgainst(battle, side, estimate, m, [f])));
+  // Opponents with a stone are all assumed to use it.
+  const [base, mega] = asMega(battle, foes, () => [
+    mine.map(m => previewRow(battle, side, m, foes)),
+    mine.map(m => (m.canMegaEvo ? asMega(battle, [m], () => previewRow(battle, side, m, foes)) : null)),
+  ]);
   const extras = mine.map(m => m.moveSlots.reduce((sum: number, s: any) => sum + (LEAD_MOVES[s.id] ?? 0), 0));
-  const megaStone = mine.map(m => !!m.getItem().megaStone);
+
+  const value = (picks: number[], rows: number[][]) => {
+    const total = (row: number[]) => row.reduce((a, b) => a + b, 0);
+    const coverage = foes.reduce((sum, _, f) => sum + Math.max(...rows.map(row => row[f])), 0) / foes.length;
+    const depth = rows.reduce((sum, row) => sum + total(row), 0) / (foes.length * 4);
+    const lead = picks.slice(0, 2).reduce((sum, m, i) => sum + total(rows[i]) / foes.length + extras[m], 0);
+    return coverage * 2 + depth + lead * 0.5;
+  };
   return pickBest(legal, choice => {
     const picks = [...choice.split(' ')[1]].map(n => Number(n) - 1);
-    const coverage = foes.reduce((sum, _, f) => sum + Math.max(...picks.map(m => table[m][f])), 0) / foes.length;
-    const depth = picks.reduce((sum, m) => sum + table[m].reduce((a, b) => a + b, 0), 0) / (foes.length * 4);
-    const lead = picks.slice(0, 2).reduce((sum, m) => sum + table[m].reduce((a, b) => a + b, 0) / foes.length + extras[m], 0);
-    const megas = picks.filter(m => megaStone[m]).length;
-    return coverage * 2 + depth + lead * 0.5 - Math.max(0, megas - 1) * 0.5;
+    const plain = picks.map(m => base[m]!);
+    const stones = picks.filter(m => mega[m]);
+    if (!stones.length) return value(picks, plain);
+    return Math.max(...stones.map(user => value(picks, picks.map(m => (m === user ? mega[m]! : base[m]!)))));
   }, random);
 }

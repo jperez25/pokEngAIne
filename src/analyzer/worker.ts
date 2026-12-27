@@ -1,9 +1,11 @@
 import {parentPort, workerData} from 'node:worker_threads';
 import {createBattle, playGame} from '../engine/battle.ts';
 import {BOTS} from '../bots/index.ts';
+import type {Bot} from '../bots/types.ts';
 import {seededRandom} from '../bots/random.ts';
 import {rerollSpeed} from '../bench/speed.ts';
 import {readLog} from './record.ts';
+import {alwaysBring} from './bring.ts';
 import type {Matchup} from './report.ts';
 
 export interface Job {
@@ -13,9 +15,11 @@ export interface Job {
   seed: number;
   /** Re-roll the opponent's Speed points. The analyzed team's spread is left as written. */
   varySpeed: boolean;
+  /** Places in the analyzed team that must be among the four. */
+  bring: number[];
 }
 
-const {bot, team, opponents, seed, varySpeed} = workerData as Job;
+const {bot, team, opponents, seed, varySpeed, bring} = workerData as Job;
 
 /** Plays one matchup, once on each side of the field, each time the main thread asks. */
 parentPort!.on('message', (pair: number | null) => {
@@ -29,7 +33,9 @@ parentPort!.on('message', (pair: number | null) => {
     // Read before play, while the simulator still holds the Pokemon in team order.
     const names: string[] = battle.sides[place].pokemon.map((p: any) => p.name);
     try {
-      const played = playGame(battle, [BOTS[bot](pair * 4 + 1), BOTS[bot](pair * 4 + 2)]);
+      const bots: [Bot, Bot] = [BOTS[bot](pair * 4 + 1), BOTS[bot](pair * 4 + 2)];
+      if (bring.length) bots[place] = alwaysBring(bots[place], bring);
+      const played = playGame(battle, bots);
       result.games.push({
         score: played.winner === null ? 0.5 : played.winner === place ? 1 : 0,
         turns: played.turns,
