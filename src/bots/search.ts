@@ -8,12 +8,15 @@ import {solveMatrix} from './matrix.ts';
 import {evaluatePosition} from './position.ts';
 import {restoreBattle, snapshotBattle} from '../engine/battle.ts';
 import {legalChoices} from '../engine/choices.ts';
-import {parseChoice} from './view.ts';
+import {parseChoice, withSpeedBounds} from './view.ts';
+import {speedBounds} from './memory.ts';
 
 export const SEARCH = {
   mine: 8, theirs: 6, samples: 3,
   /** How much the opponent is assumed to play by the L2 rules instead of perfectly. */
   predictable: 0.5,
+  /** After one try of everything, only choices scoring this close to the best are tried again. */
+  contention: 0.3,
 };
 
 /**
@@ -37,20 +40,22 @@ export function shortlist(battle: any, side: number, legal: string[], size: numb
   return ranked.filter(entry => picked.has(entry));
 }
 
-export function searchBot(seed: number): Bot {
+export function searchBot(seed: number, contention = SEARCH.contention): Bot {
   const random = seededRandom(seed);
   const rules = heuristicBot(seed + 1);
   return {
     name: 'search_3.0',
     choose(battle, side, legal) {
       const request = battle.sides[side].activeRequest;
-      if (request.teamPreview || request.forceSwitch || legal.length === 1) return rules.choose(battle, side, legal);
-      return plan(battle, side, legal, random);
+      return withSpeedBounds(speedBounds(battle, side).bounds, () => {
+        if (request.teamPreview || request.forceSwitch || legal.length === 1) return rules.choose(battle, side, legal);
+        return plan(battle, side, legal, random, contention);
+      });
     },
   };
 }
 
-function plan(battle: any, side: number, legal: string[], random: () => number): string {
+function plan(battle: any, side: number, legal: string[], random: () => number, contention: number): string {
   const foe = 1 - side;
   const mine = shortlist(battle, side, sensibleChoices(battle, side, legal), SEARCH.mine).map(c => c.choice);
   const world = imagine(battle, side, random);
@@ -61,33 +66,60 @@ function plan(battle: any, side: number, legal: string[], random: () => number):
   if (!bench.length || !replies.length) return mine[0];
   const theirs = shortlist(world, foe, replies, SEARCH.theirs);
 
-  const payoff = mine.map(() => theirs.map(() => 0));
-  for (let sample = 0; sample < SEARCH.samples; sample++) {
-    const snapshot = snapshotBattle(sample ? imagine(battle, side, random) : world);
-    const dice = [1, 2, 3, 4].map(() => Math.floor(random() * 65536)) as [number, number, number, number];
-    mine.forEach((own, i) => theirs.forEach((reply, j) => {
-      // The same dice for every pair, so that differences come from the choices.
-      payoff[i][j] += simulate(snapshot, dice, side, own, reply.choice) / SEARCH.samples;
-    }));
-  }
+  // Each sample is its own guess at the hidden information, with the same dice for every pair so
+  // that differences come from the choices. It is only set up if some pair needs it.
+  const trials: {snapshot: string; dice: [number, number, number, number]}[] = [];
+  const trial = (sample: number) => trials[sample] ??= {
+    snapshot: snapshotBattle(sample ? imagine(battle, side, random) : world),
+    dice: [1, 2, 3, 4].map(() => Math.floor(random() * 65536)) as [number, number, number, number],
+  };
+  const top = theirs[0].score;
+  const {best} = choose(mine.length, theirs.map(t => Math.exp((t.score - top) * 3)), (sample, i, j) => {
+    const {snapshot, dice} = trial(sample);
+    return simulate(snapshot, dice, side, mine[i], theirs[j].choice);
+  }, contention);
+  return mine[best];
+}
 
+/**
+ * Picks a row of the payoff table, simulating as it goes. Every pair is tried once; the remaining
+ * samples go only to the rows still in contention, and the answer is one of those.
+ * `likely` says how probable each reply is, and `cell` plays out one pair once.
+ */
+export function choose(
+  rows: number, likely: number[], cell: (sample: number, row: number, column: number) => number,
+  contention = SEARCH.contention,
+): {best: number; tries: number} {
+  const payoff = Array.from({length: rows}, (_, i) => likely.map((_, j) => cell(0, i, j)));
+  let tries = rows * likely.length;
+  let {scores, mix} = judge(payoff, likely);
+  const highest = Math.max(...scores);
+  const contenders = scores.flatMap((score, i) => (score >= highest - contention || mix[i] > 0.1 ? [i] : []));
+  // With one contender left there is nothing to decide.
+  if (contenders.length > 1) {
+    for (let sample = 1; sample < SEARCH.samples; sample++) {
+      for (const i of contenders) {
+        likely.forEach((_, j) => (payoff[i][j] += (cell(sample, i, j) - payoff[i][j]) / (sample + 1)));
+      }
+      tries += contenders.length * likely.length;
+    }
+    ({scores} = judge(payoff, likely));
+  }
+  return {best: contenders.reduce((a, b) => (scores[b] > scores[a] ? b : a)), tries};
+}
+
+/** Favours what does well against the likely reply, without being easy to punish. */
+export function judge(payoff: number[][], likely: number[]): {scores: number[]; mix: number[]} {
   const mix = solveMatrix(payoff);
   // Against the opponent we expect: better replies (by the rules) are more likely.
-  const top = theirs[0].score;
-  const weight = theirs.map(t => Math.exp((t.score - top) * 3));
-  const sum = weight.reduce((a, b) => a + b, 0);
-  const expected = payoff.map(row => row.reduce((a, v, j) => a + (v * weight[j]) / sum, 0));
-  const worst = theirs.map((_, j) => payoff.reduce((a, row, i) => a + row[j] * mix[i], 0));
-  const value = Math.min(...worst);
-  // Favour what does well against the likely reply, without being easy to punish.
-  let best = 0;
-  let bestScore = -Infinity;
-  payoff.forEach((row, i) => {
+  const sum = likely.reduce((a, b) => a + b, 0);
+  const value = Math.min(...likely.map((_, j) => payoff.reduce((a, row, i) => a + row[j] * mix[i], 0)));
+  const scores = payoff.map((row, i) => {
+    const expected = row.reduce((a, v, j) => a + (v * likely[j]) / sum, 0);
     const safety = mix[i] > 0.1 ? value : Math.min(...row);
-    const score = SEARCH.predictable * expected[i] + (1 - SEARCH.predictable) * (safety + mix[i] * 0.5);
-    if (score > bestScore) [best, bestScore] = [i, score];
+    return SEARCH.predictable * expected + (1 - SEARCH.predictable) * (safety + mix[i] * 0.5);
   });
-  return mine[best];
+  return {scores, mix};
 }
 
 function simulate(

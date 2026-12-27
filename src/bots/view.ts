@@ -2,6 +2,7 @@
 // Under open team sheets the opponent's moves, items, abilities and natures are public.
 // Stat Points and exact HP are estimated, and unrevealed back Pokemon are never looked at.
 import {damage, knownStats} from '../calc/damage.ts';
+import type {SpeedBounds} from './memory.ts';
 
 export type Action =
   | {kind: 'move'; slot: number; move: any; target: number; mega: boolean}
@@ -47,15 +48,36 @@ export function speed(battle: any, p: any, viewer: number, mega?: string, points
   return value;
 }
 
+let remembered: SpeedBounds | null = null;
+
+/** Makes the estimates below respect what has been learned about Speed, while `decide` runs. */
+export function withSpeedBounds<T>(bounds: SpeedBounds, decide: () => T): T {
+  remembered = bounds;
+  try {
+    return decide();
+  } finally {
+    remembered = null;
+  }
+}
+
 /**
  * How likely each Speed investment is for an opponent. The nature is public, the Stat Points are not.
  * These weights are assumptions, because tournament data does not include Stat Points.
  */
 export function speedPointOdds(battle: any, p: any): [points: number, weight: number][] {
   const nature = battle.dex.natures.get(p.set.nature);
-  if (nature.plus === 'spe') return [[32, 0.85], [20, 0.1], [0, 0.05]];
-  if (nature.minus === 'spe') return [[0, 0.95], [32, 0.05]];
-  return p.species.baseStats.spe >= 80 ? [[32, 0.6], [16, 0.15], [0, 0.25]] : [[0, 0.75], [16, 0.1], [32, 0.15]];
+  const usual: [number, number][] = nature.plus === 'spe' ? [[32, 0.85], [20, 0.1], [0, 0.05]]
+    : nature.minus === 'spe' ? [[0, 0.95], [32, 0.05]]
+    : p.species.baseStats.spe >= 80 ? [[32, 0.6], [16, 0.15], [0, 0.25]] : [[0, 0.75], [16, 0.1], [32, 0.15]];
+  const allowed = remembered?.get(p.fullname);
+  if (!allowed || allowed.size === 33) return usual;
+  const odds = usual.filter(([points]) => allowed.has(points));
+  // The ends of the possible range, so that values between the usual ones are not ruled out.
+  for (const end of [Math.min(...allowed), Math.max(...allowed)]) {
+    if (!odds.some(([points]) => points === end)) odds.push([end, 0.05]);
+  }
+  const total = odds.reduce((sum, [, weight]) => sum + weight, 0);
+  return odds.map(([points, weight]) => [points, weight / total]);
 }
 
 /** Chance that our Pokemon moves before the opponent's within the same priority bracket. */

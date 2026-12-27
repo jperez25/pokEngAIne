@@ -7,12 +7,14 @@ export interface Job {
   botA: string;
   botB: string;
   teams: any[][];
+  /** If set, `teams` meet these instead of each other, and the score is the win rate of `teams`. */
+  against?: any[][];
   seed: number;
   /** Re-roll Speed points so that estimates of the opponent can be wrong, as in real play. */
   varySpeed: boolean;
 }
 
-const {botA, botB, teams, seed, varySpeed} = workerData as Job;
+const {botA, botB, teams, against, seed, varySpeed} = workerData as Job;
 
 /** Random Speed points, trading with HP first and then other stats to stay within 66. */
 function rerollSpeed(team: any[], random: () => number): any[] {
@@ -40,11 +42,11 @@ export interface PairResult {
 parentPort!.on('message', (pair: number | null) => {
   if (pair === null) return parentPort!.close();
   const random = seededRandom(seed * 100003 + pair);
-  const pick = () => {
-    const team = teams[Math.floor(random() * teams.length)];
+  const pick = (from = teams) => {
+    const team = from[Math.floor(random() * from.length)];
     return varySpeed ? rerollSpeed(team, random) : team;
   };
-  const matchup: [any[], any[]] = [pick(), pick()];
+  const matchup: [any[], any[]] = [pick(), pick(against ?? teams)];
   const scores: number[] = [];
   const turns: number[] = [];
   const errors: string[] = [];
@@ -55,7 +57,9 @@ parentPort!.on('message', (pair: number | null) => {
     try {
       const result = playGame(battle, [BOTS[botA](pair * 4 + 1), BOTS[botB](pair * 4 + 2)]);
       turns.push(result.turns);
-      scores.push(result.winner === 0 ? 1 : result.winner === 1 ? 0 : 0.5);
+      // The side to score: bot A's, or whichever side the first team is on.
+      const scored = against && swapped ? 1 : 0;
+      scores.push(result.winner === null ? 0.5 : result.winner === scored ? 1 : 0);
     } catch (error) {
       errors.push(`pair ${pair}: ${(error as Error).stack}`);
     }

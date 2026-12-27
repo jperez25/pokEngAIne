@@ -44,6 +44,16 @@ Commands: `npm run setup` (once), `npm run scrape`, `npm run bench -- heuristic 
 - "Clearly beats" means both sides use the same set of teams, swapped, with enough games to rule out luck.
 - Beating a weaker bot does not prove it plays well. Also review replays by hand and check that known strong teams beat weak ones.
 
+## Next steps for `search_3.0`
+1. Speed memory: rule out Speed points from turn order. Built. Beats `search_2.0` 52.0% ± 3.5 over 500 games (not conclusive).
+2. Spend extra simulations only on choices still in contention. Built: under half the simulations, 49.0% ± 3.7 against the full search over 500 games (no clear loss).
+3. Simulate replacements after knockouts. Score Trick Room, weather and terrain turns left, Perish Song with trapping, Substitute and Leech Seed.
+4. Search the current turn plus two, only down the best lines (deeper in endgames), with a time limit.
+5. Damage memory: narrow bulk and offense from damage dealt and taken.
+6. Team styles: one bot, not one per archetype. Report benchmark win rate by the style each side played (Tailwind, Trick Room, weather, stall, Perish and so on), then fix the styles it plays badly, through position weights and team preview.
+
+Tournament records are not used to set position scores (every style wins 46-51%, confounded by player and team). Use them to choose opponents and to check that the bot plays strong teams well.
+
 ## Optimizer
 - **Stat spreads:** 66 points, max 32 per stat. Choose with damage math first (survive hit X, outspeed Y, KO Z). Spread changes usually move win rate too little to detect by simulation alone.
 - **Moves:** swap one at a time and compare against the same opponents.

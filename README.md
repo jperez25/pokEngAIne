@@ -17,6 +17,7 @@ Needs Node 26 or later and git.
     npm run calc -- teams/charizard-psyspam.txt teams/charizard-rain.txt
     npm run scrape                              # collect tournament teams into data/ (not committed)
     npm run bench -- heuristic max-damage       # bot against bot over those teams; --stop-early ends once it is clear
+    npm run bench -- heuristic --strong-weak    # does the bot rank good tournament teams above poor ones?
     npm run ui                                  # play against a bot at http://localhost:8080
     npm test
 

@@ -213,7 +213,9 @@ function supportValue(
     return (room ? 1 - chance : chance) < 0.5;
   })).length;
   const target = a.target > 0 ? battle.sides[1 - side].active[a.target - 1] : null;
-  const blocked = target && (target.fainted || target.status && (SLEEP.has(id) || id === 'thunderwave' || id === 'willowisp') ||
+  // Good as Gold stops every status move aimed at its owner, unless the user breaks through abilities.
+  const golden = target?.ability === 'goodasgold' && !['moldbreaker', 'teravolt', 'turboblaze'].includes(user.ability);
+  const blocked = target && (golden || target.fainted || target.status && (SLEEP.has(id) || id === 'thunderwave' || id === 'willowisp') ||
     (user.ability === 'prankster' && target.types.includes('Dark')) ||
     (a.move.flags.powder && (target.types.includes('Grass') || target.ability === 'overcoat')));
   if (blocked) return -0.2;

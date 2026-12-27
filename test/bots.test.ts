@@ -5,8 +5,8 @@ import {cloneBattle, createBattle, playGame} from '../src/engine/battle.ts';
 import {legalChoices} from '../src/engine/choices.ts';
 import {BOTS} from '../src/bots/index.ts';
 import {firstChance} from '../src/bots/view.ts';
-import {shortlist} from '../src/bots/search.ts';
-import {sensibleChoices} from '../src/bots/heuristic.ts';
+import {choose, shortlist} from '../src/bots/search.ts';
+import {moveScorer, sensibleChoices} from '../src/bots/heuristic.ts';
 
 const teams: [any[], any[]] = [loadTeam('teams/charizard-psyspam.txt'), loadTeam('teams/charizard-rain.txt')];
 
@@ -82,4 +82,30 @@ test('no Protect when it only delays a loss', () => {
   for (const p of battle.p1.pokemon.slice(1)) p.fainted = true;
   battle.field.weather = battle.field.terrain = '';
   assert.ok(!sensibleChoices(battle, 0, ['move 1, pass', 'move 4, pass']).includes('move 4, pass'));
+});
+
+test('status moves are not wasted on Good as Gold', () => {
+  const battle = createBattle(teams, [1, 2, 3, 4]);
+  battle.choose('p1', 'team 6123'); // Whimsicott leads
+  battle.choose('p2', 'team 1234');
+  const legal = legalChoices(battle, 0);
+  const moves = battle.p1.activeRequest.active[0].moves;
+  const encore = moves.findIndex((m: any) => m.id === 'encore') + 1;
+  assert.ok(encore, 'the test team needs Encore');
+  const choice = legal.find(c => c.startsWith(`move ${encore} 1,`))!;
+  const before = moveScorer(battle, 0)(choice);
+  battle.p2.active[0].ability = 'goodasgold';
+  assert.ok(moveScorer(battle, 0)(choice) < before);
+});
+
+test('extra tries go only to choices still in contention', () => {
+  const table = [[1, 1], [0.9, 0.9], [-3, -3]];
+  const asked: number[] = [];
+  const {best, tries} = choose(3, [1, 1], (sample, i, j) => {
+    if (sample) asked.push(i);
+    return table[i][j];
+  });
+  assert.equal(best, 0);
+  assert.ok(!asked.includes(2));
+  assert.ok(tries < 3 * 2 * 3);
 });
