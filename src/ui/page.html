@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pokEngAIne</title>
+<style>
+  :root { color-scheme: light dark; --line: color-mix(in srgb, currentColor 20%, transparent); }
+  body { font: 15px/1.4 system-ui, sans-serif; max-width: 980px; margin: 0 auto; padding: 16px; }
+  h2 { font-size: 15px; margin: 16px 0 6px; }
+  select, button, input { font: inherit; padding: 6px 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .team { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .mon { border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 13px; }
+  .mon.active { border: 2px solid #3b82f6; }
+  .mon.out { opacity: .4; }
+  .mon.pick { cursor: pointer; }
+  .mon.chosen { background: color-mix(in srgb, #3b82f6 25%, transparent); }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; margin: 4px 0; }
+  .bar i { display: block; height: 100%; background: #22c55e; border-radius: 3px; }
+  #log { border: 1px solid var(--line); border-radius: 8px; padding: 8px; height: 260px; overflow-y: auto; font-size: 13px; }
+  #log b { display: block; margin-top: 6px; }
+  #error { color: #dc2626; }
+</style>
+<div class="row">
+  <label>Your team <select id="mine"></select></label>
+  <label>Bot team <select id="theirs"></select></label>
+  <label>Bot <select id="bot"></select></label>
+  <button id="start">New game</button>
+  <a href="/replay" target="_blank">Watch replay</a>
+</div>
+<p id="status"></p>
+<h2>Opponent</h2><div class="team" id="foe"></div>
+<h2>You</h2><div class="team" id="you"></div>
+<h2 id="prompt"></h2>
+<div class="row" id="controls"></div>
+<p id="error"></p>
+<h2>Battle log</h2><div id="log"></div>
+<h2>Did the bot misplay?</h2>
+<div class="row"><input id="note" size="70" placeholder="What it did, and what you would have done"><button id="save">Save note</button></div>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+};
+let picks = [];
+
+async function api(path, data) {
+  $('error').textContent = '';
+  const response = await fetch(path, data && {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(data)});
+  const result = await response.json();
+  if (!response.ok) { $('error').textContent = result.error; throw new Error(result.error); }
+  return result;
+}
+
+// Buttons stay disabled while the bot is thinking.
+async function send(path, data) {
+  $('status').textContent = 'Bot is thinking…';
+  document.querySelectorAll('button').forEach(b => b.disabled = true);
+  try { render(await api(path, data)); }
+  catch { $('status').textContent = ''; }
+  finally { document.querySelectorAll('button').forEach(b => b.disabled = false); }
+}
+
+function card(p, onclick, chosen) {
+  const node = el('div', undefined, 'mon' + (p.active ? ' active' : '') + (p.hp === 0 ? ' out' : '') +
+    (onclick ? ' pick' : '') + (chosen ? ' chosen' : ''));
+  node.append(el('strong', (chosen ? chosen + '. ' : '') + p.species));
+  const bar = el('div', undefined, 'bar'), fill = el('i');
+  fill.style.width = p.hp + '%';
+  bar.append(fill);
+  node.append(bar);
+  node.append(el('div', p.unseen ? 'not seen yet' : (p.exact || p.hp + '%') + (p.status ? ' · ' + p.status : '')));
+  if (p.boosts.length) node.append(el('div', p.boosts.join(', ')));
+  node.append(el('div', [p.item, p.ability, p.nature].filter(Boolean).join(' · ')));
+  node.append(el('div', p.moves.join(' / ')));
+  if (onclick) node.onclick = onclick;
+  return node;
+}
+
+function describe(line) {
+  const [, kind, a = '', b = '', c = ''] = line.split('|');
+  const who = s => s.replace(/^p1[ab]?: /, 'Your ').replace(/^p2[ab]?: /, 'Foe ');
+  const text = {
+    move: `${who(a)} used ${b}${c ? ' on ' + who(c) : ''}`, switch: `${who(a)} switched in`, drag: `${who(a)} was dragged in`,
+    '-damage': `${who(a)}: ${b}`, '-heal': `${who(a)} healed: ${b}`, faint: `${who(a)} fainted`,
+    '-status': `${who(a)} status: ${b}`, '-boost': `${who(a)} ${b} +${c}`, '-unboost': `${who(a)} ${b} -${c}`,
+    '-supereffective': 'Super effective', '-resisted': 'Not very effective', '-crit': 'Critical hit',
+    '-miss': `${who(a)} missed`, '-fail': `It failed`, '-immune': `${who(a)} is immune`, cant: `${who(a)} could not move (${b})`,
+    '-mega': `${who(a)} Mega Evolved`, '-weather': line.includes('[upkeep]') ? '' : `Weather: ${a}`,
+    '-fieldstart': a, '-sidestart': `${a.replace(/^p1.*/, 'Your side').replace(/^p2.*/, 'Foe side')}: ${b}`,
+    '-singleturn': `${who(a)}: ${b}`, '-ability': `${who(a)}: ${b}`, '-enditem': `${who(a)} used up ${b}`,
+    win: `${a} won`,
+  };
+  return text[kind];
+}
+
+function render(game) {
+  $('status').textContent = game.winner ? `Game over: ${game.winner} won.` :
+    [`Turn ${game.turn}`, game.weather, game.terrain, game.trickRoom && 'Trick Room',
+      ...game.sides.flatMap((s, i) => s.conditions.map(c => (i ? 'foe ' : 'your ') + c))].filter(Boolean).join(' · ');
+  picks = [];
+  const drawTeams = () => {
+    $('foe').replaceChildren(...game.sides[1].pokemon.map(p => card(p)));
+    $('you').replaceChildren(...game.sides[0].pokemon.map((p, i) => card(p,
+      game.phase === 'preview' ? () => {
+        const at = picks.indexOf(i + 1);
+        if (at >= 0) picks.splice(at, 1); else if (picks.length < 4) picks.push(i + 1);
+        drawTeams();
+      } : null, picks.indexOf(i + 1) + 1)));
+  };
+  drawTeams();
+  const controls = $('controls');
+  controls.replaceChildren();
+  $('prompt').textContent = {preview: 'Click four in order. The first two lead.', move: 'Choose your actions', switch: 'Choose replacements', over: ''}[game.phase];
+  if (game.phase !== 'over') {
+    const selects = game.slots.map(options => {
+      const select = el('select');
+      for (const o of options) select.append(new Option(o.label, o.value));
+      return select;
+    });
+    const go = el('button', 'Confirm');
+    go.onclick = () => {
+      if (game.phase === 'preview') {
+        if (picks.length !== 4) { $('error').textContent = 'Pick four Pokémon first.'; return; }
+        return send('/api/choose', {choice: 'team ' + picks.join('')});
+      }
+      send('/api/choose', {choice: selects.map(s => s.value).join(', ')});
+    };
+    controls.append(...selects, go);
+  }
+  const lines = game.log.map(line => {
+    if (line.startsWith('|turn|')) return el('b', 'Turn ' + line.split('|')[2]);
+    const text = describe(line);
+    return text ? el('div', text) : null;
+  }).filter(Boolean);
+  $('log').replaceChildren(...lines);
+  $('log').scrollTop = $('log').scrollHeight;
+}
+
+$('start').onclick = () => send('/api/new', {mine: $('mine').value, theirs: $('theirs').value, bot: $('bot').value});
+$('save').onclick = async () => {
+  if (!$('note').value.trim()) return;
+  await api('/api/note', {note: $('note').value});
+  $('note').value = '';
+  $('status').textContent = 'Note saved.';
+};
+api('/api/setup').then(setup => {
+  for (const id of ['mine', 'theirs']) for (const t of setup.teams) $(id).append(new Option(t.name, t.id));
+  $('mine').value = 'charizard-psyspam.txt';
+  $('theirs').value = 'charizard-rain.txt';
+  for (const b of setup.bots) $('bot').append(new Option(b, b));
+  if (setup.game) render(setup.game);
+});
+</script>
+</html>

@@ -30,10 +30,15 @@ export function heuristicBot(seed: number): Bot {
           sum + (a.kind === 'switch' ? matchupAgainst(battle, side, estimate, a.pokemon, active(battle, 1 - side)) : 0), 0),
         random);
       }
-      const threats = readThreats(battle, side, estimate);
-      return pickBest(legal, choice => evaluate(battle, side, estimate, threats, parseChoice(battle, side, choice)), random);
+      return pickBest(legal, moveScorer(battle, side, estimate), random);
     },
   };
+}
+
+/** Scores one side's joint choices for the current turn, without simulating it. */
+export function moveScorer(battle: any, side: number, estimate = estimator(battle, side)) {
+  const threats = readThreats(battle, side, estimate);
+  return (choice: string) => evaluate(battle, side, estimate, threats, parseChoice(battle, side, choice));
 }
 
 /** For each opposing Pokemon, which of ours it is likely to go after. */

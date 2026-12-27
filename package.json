@@ -9,7 +9,8 @@
     "test": "node --test 'test/*.test.ts'",
     "typecheck": "tsc --noEmit",
     "scrape": "node src/data/scrape.ts",
-    "bench": "node src/cli/bench.ts"
+    "bench": "node src/cli/bench.ts",
+    "ui": "node src/ui/server.ts"
   },
   "devDependencies": {
     "@types/node": "^26",

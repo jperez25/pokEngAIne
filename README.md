@@ -17,6 +17,7 @@ Needs Node 26 or later and git.
     npm run calc -- teams/charizard-psyspam.txt teams/charizard-rain.txt
     npm run scrape                              # collect tournament teams into data/ (not committed)
     npm run bench -- heuristic max-damage       # bot against bot over those teams
+    npm run ui                                  # play against a bot at http://localhost:8080
     npm test
 
 Tournament teams come from the public [Limitless TCG API](https://docs.limitlesstcg.com/developer.html).

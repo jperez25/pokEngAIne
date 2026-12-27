@@ -38,3 +38,29 @@ test('playing a clone leaves the original untouched', () => {
   assert.ok(result.turns > 1);
   assert.deepEqual({hp: hp(), turn: battle.turn, log: battle.log.length}, before);
 });
+
+test('replacement choices are all accepted by the simulator', () => {
+  let checked = 0;
+  for (let seed = 1; seed <= 150; seed++) {
+    const battle = createBattle(teams, [seed, 2, 3, 4]);
+    const bot = randomBot(seed);
+    while (!battle.ended) {
+      const picks = [0, 1].map(i => {
+        const legal = legalChoices(battle, i);
+        if (battle.requestState === 'switch') {
+          for (const choice of legal) {
+            const side = battle.sides[i];
+            assert.ok(side.choose(choice), `seed ${seed}: ${choice}: ${side.choice.error}`);
+            side.clearChoice();
+            checked++;
+          }
+        }
+        return legal.length ? bot.choose(battle, i, legal) : null;
+      });
+      picks.forEach((choice, i) => {
+        if (choice && !battle.choose(battle.sides[i].id, choice)) battle.sides[i].clearChoice();
+      });
+    }
+  }
+  assert.ok(checked > 100);
+});

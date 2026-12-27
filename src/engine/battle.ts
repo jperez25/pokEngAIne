@@ -12,13 +12,22 @@ export function createBattle(teams: [any[], any[]], seed: Seed, names: [string, 
   return battle;
 }
 
+/** Serialized once so that many copies can be made from it cheaply. */
+export function snapshotBattle(battle: any): string {
+  return JSON.stringify(State.serializeBattle(battle));
+}
+
 /** Independent copy for look-ahead. The new seed stops a bot from foreseeing the real game's dice. */
-export function cloneBattle(battle: any, seed: Seed): any {
-  // The JSON round trip matters: the serialized object still shares arrays such as the log.
-  const copy = State.deserializeBattle(JSON.stringify(State.serializeBattle(battle)));
+export function restoreBattle(snapshot: string, seed: Seed): any {
+  const copy = State.deserializeBattle(snapshot);
   copy.restart(() => {});
   copy.prng = new PS.PRNG(seed.join(','));
   return copy;
+}
+
+export function cloneBattle(battle: any, seed: Seed): any {
+  // The JSON round trip matters: the serialized object still shares arrays such as the log.
+  return restoreBattle(snapshotBattle(battle), seed);
 }
 
 export interface GameResult {

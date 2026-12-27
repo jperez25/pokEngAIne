@@ -8,9 +8,9 @@ import {firstChance} from '../src/bots/view.ts';
 
 const teams: [any[], any[]] = [loadTeam('teams/charizard-psyspam.txt'), loadTeam('teams/charizard-rain.txt')];
 
-for (const name of ['max-damage', 'heuristic']) {
+for (const name of ['max-damage', 'heuristic', 'search']) {
   test(`${name} finishes games`, () => {
-    for (let seed = 1; seed <= 20; seed++) {
+    for (let seed = 1; seed <= (name === 'search' ? 4 : 20); seed++) {
       const result = playGame(createBattle(teams, [seed, 2, 3, 4]), [BOTS[name](seed), BOTS[name](seed + 1)]);
       assert.notEqual(result.winner, null);
     }
@@ -46,4 +46,15 @@ test('speed is a likelihood when the opponent points are unknown', () => {
   const [theirs] = battle.p2.active; // the same Pokemon on the other side
   const chance = firstChance(battle, 0, mine, theirs);
   assert.ok(chance > 0.5 && chance < 1, `got ${chance}`); // tie at 32, ahead of anything lower
+});
+
+test('looking ahead does not change the real battle', () => {
+  const battle = createBattle(teams, [4, 3, 2, 1]);
+  battle.choose('p1', 'team 1234');
+  battle.choose('p2', 'team 1234');
+  const state = () => JSON.stringify([battle.turn, battle.log.length, battle.prng.getSeed(),
+    [...battle.p1.pokemon, ...battle.p2.pokemon].map((p: any) => [p.hp, p.maxhp, p.storedStats, p.set.evs])]);
+  const before = state();
+  BOTS.search(3).choose(battle, 0, legalChoices(battle, 0));
+  assert.equal(state(), before);
 });

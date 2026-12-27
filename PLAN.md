@@ -21,7 +21,9 @@ Command line first. Replay viewer and UI later.
 - Done: engine, damage calculator, L1 and L2 bots, benchmark, team scraper (4159 legal M-D teams), tests.
 - Benchmarks on pool teams: L1 beats random 98.0%, L2 beats L1 80.1%, L2 beats random 99.5%.
 - Speed is now a likelihood (assumed Stat Point weights). No measurable win-rate change (49.4% and 50.7% against the old bot).
-- Next: review L2 replays, learn spreads from observed turn order and damage, then L3.
+- L3 look-ahead (`search`) beats L2 69.6% ± 2.9 over 1000 games with `--vary-speed`, at about 3 games/s on 12 threads.
+- Play page: `npm run ui`. Misplay notes are saved to `logs/feedback.jsonl`.
+- Next: fix misplays from the notes, learn spreads from observed turn order and damage, speed up L3.
 - Stat points are not published. Pool teams use guessed spreads, which the bots also guess, so use `--vary-speed`.
 
 Commands: `npm run setup` (once), `npm run scrape`, `npm run bench -- heuristic max-damage`, `npm run battle`, `npm run calc`, `npm test`.

@@ -34,8 +34,10 @@ function switchChoices(request: any): string[] {
   // With fewer replacements than empty slots, some slots have to pass.
   const mustFill = Math.min(needed.filter(Boolean).length, benchSlots(request).length);
   if (needed.filter(Boolean).length > mustFill) options.forEach((o, i) => needed[i] && !o.includes('pass') && o.push('pass'));
-  return combine(options).filter(parts => parts.filter(p => p.startsWith('switch')).length >= mustFill)
-    .map(parts => parts.join(', '));
+  return combine(options).filter(parts => {
+    const switches = parts.filter(p => p.startsWith('switch'));
+    return switches.length >= mustFill && new Set(switches).size === switches.length;
+  }).map(parts => parts.join(', '));
 }
 
 function moveChoices(battle: any, side: any, request: any): string[] {
