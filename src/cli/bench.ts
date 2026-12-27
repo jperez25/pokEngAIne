@@ -43,7 +43,7 @@ function oneTeam(name: string) {
   const team = name === 'champion' ? champion.team : loadTeam(name);
   console.log(`team: ${team.map((s: any) => s.species).join(', ')}` +
     (name === 'champion' ? ` (won a tournament; ${champion.wins}-${champion.losses} overall)` : ''));
-  return {strong: [team], weak: pool.filter(t => t.team !== champion.team).map(t => t.team)};
+  return {strong: [team], weak: pool.filter(t => t.team !== team).map(t => t.team)};
 }
 const groups = strongWeak ? byRecord() : values.team !== undefined ? oneTeam(values.team) : null;
 const teams = groups ? groups.strong : existsSync(values.pool)

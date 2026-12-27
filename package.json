@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "scrape": "node src/data/scrape.ts",
     "bench": "node src/cli/bench.ts",
+    "analyze": "node src/cli/analyze.ts",
     "ui": "node src/ui/server.ts"
   },
   "devDependencies": {

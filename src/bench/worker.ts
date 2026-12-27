@@ -2,6 +2,7 @@ import {parentPort, workerData} from 'node:worker_threads';
 import {createBattle, playGame} from '../engine/battle.ts';
 import {BOTS} from '../bots/index.ts';
 import {seededRandom} from '../bots/random.ts';
+import {rerollSpeed} from './speed.ts';
 
 export interface Job {
   botA: string;
@@ -16,20 +17,6 @@ export interface Job {
 
 const {botA, botB, teams, against, seed, varySpeed} = workerData as Job;
 
-/** Random Speed points, trading with HP first and then other stats to stay within 66. */
-function rerollSpeed(team: any[], random: () => number): any[] {
-  return team.map(set => {
-    const evs = {...set.evs};
-    const next = Math.floor(random() * 33);
-    evs.hp = Math.max(0, Math.min(32, evs.hp - (next - evs.spe)));
-    evs.spe = next;
-    for (const stat of ['def', 'spd', 'atk', 'spa']) {
-      const over = Object.values<number>(evs).reduce((a, b) => a + b, 0) - 66;
-      if (over > 0) evs[stat] = Math.max(0, evs[stat] - over);
-    }
-    return {...set, evs};
-  });
-}
 export interface PairResult {
   pair: number;
   /** Bot A's score in each finished game: 1 win, 0 loss, 0.5 tie. */

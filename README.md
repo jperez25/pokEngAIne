@@ -19,6 +19,7 @@ Needs Node 26 or later and git.
     npm run bench -- heuristic max-damage       # bot against bot over those teams; --stop-early ends once it is clear
     npm run bench -- heuristic --strong-weak    # does the bot rank good tournament teams above poor ones?
     npm run bench -- heuristic --team champion  # one team against random tournament teams; or --team teams/mine.txt
+    npm run analyze -- teams/mine.txt           # matchups, leads, four brought and each Pokemon's part
     npm run ui                                  # play against a bot at http://localhost:8080
     npm test
 
