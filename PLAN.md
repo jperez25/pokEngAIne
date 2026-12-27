@@ -27,6 +27,9 @@ Command line first. Replay viewer and UI later.
 - Play page: `npm run ui`. Misplay notes are saved to `logs/feedback.jsonl`.
 - Analyzer, first version: `npm run analyze -- teams/mine.txt [bot]` writes a report to `logs/analysis/`. With `heuristic` on both sides (2000 games): `las-vegas-mc` wins about 58%, `charizard-trickroom` about 54%. Not yet checked against `search_3.0`.
 - Team preview now judges Mega forms and weather abilities (it used base forms). The new `heuristic` beats the old one 54.2% ± 1.1 over 6000 games with `--vary-speed`; strong-weak is unchanged at 53.7% ± 1.9. `search_3.0` shares this preview, so its earlier benchmark numbers are from before the change.
+- `npm run compare -- teams/a.txt teams/b.txt` runs two teams against the same opponents and gives the difference with its margin. A quarter of the pool is held back (`--part holdout`). One move swap over 4000 games each: ± 1.9 points.
+- Strong-weak with `heuristic` is now 52.8% ± 1.9 (2026-12-27), and 52.1% ± 1.9 just before the ability changes. This is a weak signal that the bot can rank teams.
+- Baseline for `teams/zangoose-salamence-tuned.txt` (Knock Off, Low Kick, bulkier Salamence), `search_3.0`, 300 games each on the held-back part, `--seed 41 --vary-speed`: original 60.0% ± 6.0, tuned 67.3% ± 6.2, difference +7.3 ± 6.8. Rerun after any bot change.
 - Next: fix misplays from the notes, learn spreads from observed turn order and damage, speed up L3.
 - Stat points are not published. Pool teams use guessed spreads, which the bots also guess, so use `--vary-speed`.
 
