@@ -18,13 +18,13 @@ Command line first. Replay viewer and UI later.
 - Not yet measured: multi-core scaling, and the speed of a searching bot.
 
 ## Status (2026-12-26)
-- Done: engine wrapper, legal-choice listing, random bot, damage calculator, two Charizard teams, tests.
-- Clone about 0.35 ms, one damage calculation about 0.025 ms.
-- Next: L1 and L2 bots and a bot-against-bot benchmark.
-- Top priority: the strongest bot possible, before the optimizer.
-- `damage()` reads the target's real stat spread. Bots need an estimate for opponents instead.
+- Done: engine, damage calculator, L1 and L2 bots, benchmark, team scraper (4159 legal M-D teams), tests.
+- Benchmarks on pool teams: L1 beats random 98.0%, L2 beats L1 80.1%, L2 beats random 99.5%.
+- Speed is now a likelihood (assumed Stat Point weights). No measurable win-rate change (49.4% and 50.7% against the old bot).
+- Next: review L2 replays, learn spreads from observed turn order and damage, then L3.
+- Stat points are not published. Pool teams use guessed spreads, which the bots also guess, so use `--vary-speed`.
 
-Commands: `npm run setup` (once), `npm run battle -- teamA teamB --games 100`, `npm run calc -- teamA teamB`, `npm test`.
+Commands: `npm run setup` (once), `npm run scrape`, `npm run bench -- heuristic max-damage`, `npm run battle`, `npm run calc`, `npm test`.
 
 ## Bots (the main risk)
 | Level | Behaviour | Adopt when |
@@ -59,5 +59,4 @@ Commands: `npm run setup` (once), `npm run battle -- teamA teamB --games 100`, `
 
 ## Open questions
 - Which central Pokémon or team do we start with?
-- Where do opponent teams come from: tournament results, usage stats, or both?
 - Do you play enough to judge the bot's decisions from replays?

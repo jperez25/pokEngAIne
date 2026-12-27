@@ -1,5 +1,6 @@
 // Damage for Pokemon in a live battle, computed with Smogon's calculator.
 import {createRequire} from 'node:module';
+import {guessSpread} from '../data/spread.ts';
 
 const require = createRequire(import.meta.url);
 const calc: any = require('../../vendor/damage-calc/calc/dist/index.js');
@@ -23,17 +24,40 @@ export interface DamageResult {
   koChance: number;
 }
 
-function toCalcPokemon(battle: any, p: any) {
+export interface DamageOptions {
+  /** Side whose knowledge to use. The other side's Stat Points and exact HP are then estimated. */
+  viewer?: number;
+  /** Compute as if the attacker had already Mega Evolved into this species. */
+  megaAttacker?: string;
+}
+
+/** Stat Points and HP of a Pokemon as the viewer knows them. */
+export function knownStats(battle: any, p: any, viewer?: number) {
+  if (viewer === undefined || p.side === battle.sides[viewer]) {
+    return {evs: p.set.evs, hp: p.hp as number, maxhp: p.maxhp as number};
+  }
+  const evs = guessSpread(p.set.species, p.set.nature, p.set.moves);
+  const maxhp = battle.dex.species.get(p.set.species).baseStats.hp + evs.hp + 75;
+  // Opponents only see the HP bar as a percentage.
+  const hp = p.hp ? Math.max(1, Math.round((Math.ceil((100 * p.hp) / p.maxhp) / 100) * maxhp)) : 0;
+  return {evs, hp, maxhp};
+}
+
+function toCalcPokemon(battle: any, p: any, attacking: boolean, viewer?: number, mega?: string) {
   const item = p.getItem();
-  return new calc.Pokemon(gen, p.species.name, {
+  const known = knownStats(battle, p, viewer);
+  const species = mega ? battle.dex.species.get(mega) : p.species;
+  // Aegislash switches to Blade when it attacks; the calculator lists the two stances separately.
+  const name = species.name === 'Aegislash' ? `Aegislash-${attacking ? 'Blade' : 'Shield'}` : species.name;
+  return new calc.Pokemon(gen, name, {
     level: p.level,
-    ability: p.getAbility().name,
+    ability: mega ? species.abilities[0] : p.getAbility().name,
     item: item.exists ? item.name : undefined,
     nature: p.set.nature || 'Serious',
-    evs: p.set.evs,
+    evs: known.evs,
     boosts: {...p.boosts},
     status: p.status,
-    curHP: p.hp,
+    curHP: known.hp,
     alliesFainted: p.side.totalFainted,
     abilityOn: !!(p.volatiles.flashfire || p.volatiles.unburden),
   });
@@ -53,7 +77,9 @@ function sideState(attacking: boolean, pokemon: any) {
   };
 }
 
-export function damage(battle: any, attacker: any, defender: any, moveName: string): DamageResult {
+export function damage(
+  battle: any, attacker: any, defender: any, moveName: string, options: DamageOptions = {},
+): DamageResult {
   const dexMove = battle.dex.moves.get(moveName);
   const foesAlive = attacker.side.foe.active.filter((p: any) => p && !p.fainted).length;
   const alliesAlive = attacker.side.active.filter((p: any) => p && p !== attacker && !p.fainted).length;
@@ -70,14 +96,17 @@ export function damage(battle: any, attacker: any, defender: any, moveName: stri
     attackerSide: sideState(true, attacker),
     defenderSide: sideState(false, defender),
   });
-  const result = calc.calculate(gen, toCalcPokemon(battle, attacker), toCalcPokemon(battle, defender), move, field);
+  const {viewer, megaAttacker} = options;
+  const result = calc.calculate(gen, toCalcPokemon(battle, attacker, true, viewer, megaAttacker),
+    toCalcPokemon(battle, defender, false, viewer), move, field);
+  const defenderHP = knownStats(battle, defender, viewer).hp;
   const rolls = toRolls(result.damage);
   return {
     rolls,
     min: Math.min(...rolls),
     max: Math.max(...rolls),
-    defenderHP: defender.hp,
-    koChance: rolls.filter(r => r >= defender.hp).length / rolls.length,
+    defenderHP,
+    koChance: rolls.filter(r => r >= defenderHP).length / rolls.length,
   };
 }
 

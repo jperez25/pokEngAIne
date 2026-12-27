@@ -15,6 +15,10 @@ Needs Node 26 or later and git.
 ## Use
     npm run battle -- teams/charizard-psyspam.txt teams/charizard-rain.txt --games 100
     npm run calc -- teams/charizard-psyspam.txt teams/charizard-rain.txt
+    npm run scrape                              # collect tournament teams into data/ (not committed)
+    npm run bench -- heuristic max-damage       # bot against bot over those teams
     npm test
+
+Tournament teams come from the public [Limitless TCG API](https://docs.limitlesstcg.com/developer.html).
 
 Pokémon is a trademark of Nintendo, Game Freak and Creatures. This is an unofficial fan project.

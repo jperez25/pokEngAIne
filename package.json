@@ -7,7 +7,9 @@
     "battle": "node src/cli/battle.ts",
     "calc": "node src/cli/calc.ts",
     "test": "node --test 'test/*.test.ts'",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "scrape": "node src/data/scrape.ts",
+    "bench": "node src/cli/bench.ts"
   },
   "devDependencies": {
     "@types/node": "^26",
