@@ -6,7 +6,7 @@ import {BOTS} from '../src/bots/index.ts';
 import {seededRandom} from '../src/bots/random.ts';
 import {speedBounds} from '../src/bots/memory.ts';
 
-const teams = [loadTeam('teams/charizard-psyspam.txt'), loadTeam('teams/charizard-rain.txt')];
+const teams = [loadTeam('test/fixtures/charizard-psyspam.txt'), loadTeam('teams/charizard-rain.txt')];
 
 test('what is learned about Speed never rules out the truth', () => {
   const random = seededRandom(7);

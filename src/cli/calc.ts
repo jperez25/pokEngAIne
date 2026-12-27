@@ -3,7 +3,7 @@ import {loadTeam} from '../engine/team.ts';
 import {createBattle} from '../engine/battle.ts';
 import {damage} from '../calc/damage.ts';
 
-const [pathA = 'teams/charizard-psyspam.txt', pathB = 'teams/charizard-rain.txt'] = process.argv.slice(2);
+const [pathA = 'teams/charizard-trickroom.txt', pathB = 'teams/charizard-rain.txt'] = process.argv.slice(2);
 const battle = createBattle([loadTeam(pathA), loadTeam(pathB)], [1, 2, 3, 4]);
 // Team preview state: full HP, no boosts, weather or terrain.
 for (const attacker of battle.p1.pokemon) {

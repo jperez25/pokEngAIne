@@ -5,7 +5,7 @@ import {loadTeam} from '../src/engine/team.ts';
 import {cloneBattle, createBattle} from '../src/engine/battle.ts';
 import {damage} from '../src/calc/damage.ts';
 
-const teams: [any[], any[]] = [loadTeam('teams/charizard-psyspam.txt'), loadTeam('teams/charizard-rain.txt')];
+const teams: [any[], any[]] = [loadTeam('test/fixtures/charizard-psyspam.txt'), loadTeam('teams/charizard-rain.txt')];
 
 /** Damage range the simulator itself would deal, without a critical hit. */
 function simRange(battle: any, attackerAt: [number, number], defenderAt: [number, number], moveId: string) {

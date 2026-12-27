@@ -5,7 +5,7 @@ import {cloneBattle, createBattle, playGame, type Seed} from '../src/engine/batt
 import {legalChoices} from '../src/engine/choices.ts';
 import {randomBot} from '../src/bots/random.ts';
 
-const teams: [any[], any[]] = [loadTeam('teams/charizard-psyspam.txt'), loadTeam('teams/charizard-rain.txt')];
+const teams: [any[], any[]] = [loadTeam('test/fixtures/charizard-psyspam.txt'), loadTeam('teams/charizard-rain.txt')];
 const play = (seed: number) =>
   playGame(createBattle(teams, [seed, 2, 3, 4]), [randomBot(seed), randomBot(seed + 1)]);
 const strip = (log: string[]) => log.filter(line => !line.startsWith('|t:|'));

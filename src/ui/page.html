@@ -272,7 +272,7 @@ $('save').onclick = async () => {
 const $j = selector => window.jQuery(selector);
 api('/api/setup').then(setup => {
   for (const id of ['mine', 'theirs']) for (const t of setup.teams) $(id).append(new Option(t.name, t.id));
-  $('mine').value = 'charizard-psyspam.txt';
+  $('mine').value = 'charizard-trickroom.txt';
   $('theirs').value = 'charizard-rain.txt';
   for (const b of setup.bots) $('bot').append(new Option(b, b));
   $('bot').value = 'search_3.0';

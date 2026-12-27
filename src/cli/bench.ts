@@ -2,6 +2,8 @@
 //        [--vary-speed] [--stop-early]  (--stop-early ends the run once one bot is clearly better)
 //        npm run bench -- search_3.0 --strong-weak
 //        One bot plays both sides: how often do teams with good tournament records beat poor ones?
+//        npm run bench -- search_3.0 --team champion|teams/mine.txt
+//        One bot plays both sides: how often does this team beat random tournament teams?
 import {existsSync} from 'node:fs';
 import {availableParallelism} from 'node:os';
 import {parseArgs} from 'node:util';
@@ -16,11 +18,13 @@ const {values, positionals} = parseArgs({
   allowPositionals: true,
   options: {
     games: {type: 'string', default: '1000'}, seed: {type: 'string', default: '1'}, pool: {type: 'string', default: 'data/teams.json'},
-    'vary-speed': {type: 'boolean', default: false}, 'stop-early': {type: 'boolean', default: false}, 'strong-weak': {type: 'boolean', default: false},
+    'vary-speed': {type: 'boolean', default: false}, 'stop-early': {type: 'boolean', default: false}, 'strong-weak': {type: 'boolean', default: false}, team: {type: 'string'},
   },
 });
 const strongWeak = values['strong-weak'];
-const [botA = 'heuristic', botB = strongWeak ? botA : 'max-damage'] = positionals;
+/** One bot on both sides, so that the result is about the teams. */
+const teamTest = strongWeak || values.team !== undefined;
+const [botA = 'heuristic', botB = teamTest ? botA : 'max-damage'] = positionals;
 for (const bot of [botA, botB]) if (!BOTS[bot]) throw new Error(`Unknown bot ${bot}. Choose from: ${Object.keys(BOTS)}`);
 
 /** Teams with at least 8 tournament games, split by how many of them they won. */
@@ -32,10 +36,19 @@ function byRecord() {
     weak: known.filter(t => rate(t) <= 0.35).map(t => t.team),
   };
 }
-const groups = strongWeak ? byRecord() : null;
+/** The tournament-winning team with the most game wins, or the team in a paste file, against everyone. */
+function oneTeam(name: string) {
+  const pool = loadPool(values.pool);
+  const champion = pool.filter(t => t.bestPlacing === 1).sort((a, b) => b.wins - a.wins)[0];
+  const team = name === 'champion' ? champion.team : loadTeam(name);
+  console.log(`team: ${team.map((s: any) => s.species).join(', ')}` +
+    (name === 'champion' ? ` (won a tournament; ${champion.wins}-${champion.losses} overall)` : ''));
+  return {strong: [team], weak: pool.filter(t => t.team !== champion.team).map(t => t.team)};
+}
+const groups = strongWeak ? byRecord() : values.team !== undefined ? oneTeam(values.team) : null;
 const teams = groups ? groups.strong : existsSync(values.pool)
   ? loadPool(values.pool).map(t => t.team)
-  : [loadTeam('teams/charizard-psyspam.txt'), loadTeam('teams/charizard-rain.txt')];
+  : [loadTeam('teams/charizard-trickroom.txt'), loadTeam('teams/charizard-rain.txt')];
 const pairs = Math.ceil(Number(values.games) / 2);
 const threads = Math.min(availableParallelism(), pairs);
 /** One entry per finished matchup, by its place in the schedule. */
@@ -94,10 +107,12 @@ const played = games(counted);
 const {rate, margin} = summarize(counted.map(scoreOf), stoppedAt ? EARLY_Z : 1.96);
 const turns = counted.reduce((sum, r) => sum + r.turns.reduce((a, b) => a + b, 0), 0);
 const errors = counted.flatMap(r => r.errors);
-console.log(groups
+console.log(values.team !== undefined
+  ? `this team vs random teams, both played by ${botA}: ${percent(rate)}% ± ${percent(margin)} for this team`
+  : groups
   ? `strong teams vs weak teams, both played by ${botA}: ${percent(rate)}% ± ${percent(margin)} for the strong teams`
   : `${botA} vs ${botB}: ${percent(rate)}% ± ${percent(margin)} for ${botA}`);
 if (stoppedAt) console.log(`Stopped early at ${stoppedAt * 2} of ${pairs * 2} games. The true gap is likely smaller than shown.`);
-console.log(`${played} games on ${groups ? `${teams.length} strong and ${groups.weak.length} weak` : teams.length} teams, ${(turns / played).toFixed(1)} turns, ` +
+console.log(`${played} games on ${groups ? `${teams.length} against ${groups.weak.length}` : teams.length} teams, ${(turns / played).toFixed(1)} turns, ` +
   `${(played / ((performance.now() - start) / 1000)).toFixed(2)} games/s on ${threads} threads`);
 if (errors.length) console.log(`${errors.length} games failed. First:\n${errors[0]}`);

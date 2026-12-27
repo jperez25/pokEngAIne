@@ -9,7 +9,7 @@ const {values, positionals} = parseArgs({
   allowPositionals: true,
   options: {games: {type: 'string', default: '1'}, seed: {type: 'string', default: '1'}},
 });
-const [pathA = 'teams/charizard-psyspam.txt', pathB = 'teams/charizard-rain.txt'] = positionals;
+const [pathA = 'teams/charizard-trickroom.txt', pathB = 'teams/charizard-rain.txt'] = positionals;
 const teams: [any[], any[]] = [loadTeam(pathA), loadTeam(pathB)];
 const games = Number(values.games);
 const first = Number(values.seed);

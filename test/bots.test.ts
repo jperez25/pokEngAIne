@@ -8,7 +8,7 @@ import {firstChance} from '../src/bots/view.ts';
 import {choose, shortlist} from '../src/bots/search.ts';
 import {moveScorer, sensibleChoices} from '../src/bots/heuristic.ts';
 
-const teams: [any[], any[]] = [loadTeam('teams/charizard-psyspam.txt'), loadTeam('teams/charizard-rain.txt')];
+const teams: [any[], any[]] = [loadTeam('test/fixtures/charizard-psyspam.txt'), loadTeam('teams/charizard-rain.txt')];
 
 for (const name of ['max-damage', 'heuristic', 'search_3.0']) {
   test(`${name} finishes games`, () => {

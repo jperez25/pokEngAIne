@@ -52,6 +52,8 @@ Commands: `npm run setup` (once), `npm run scrape`, `npm run bench -- heuristic 
 5. Damage memory: narrow bulk and offense from damage dealt and taken.
 6. Team styles: one bot, not one per archetype. Report benchmark win rate by the style each side played (Tailwind, Trick Room, weather, stall, Perish and so on), then fix the styles it plays badly, through position weights and team preview.
 
+Strong-vs-weak test (`npm run bench -- <bot> --strong-weak`: teams winning 70%+ of 8 or more tournament games against teams winning 35% or less, one bot on both sides). Strong teams won: `random` 49.1% ± 1.6, `heuristic` 54.3% ± 1.9 (4000 games), `search_3.0` 56.2% ± 3.6 (1000 games, 0.26 games/s).
+
 Tournament records are not used to set position scores (every style wins 46-51%, confounded by player and team). Use them to choose opponents and to check that the bot plays strong teams well.
 
 ## Optimizer

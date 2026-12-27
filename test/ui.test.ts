@@ -4,7 +4,7 @@ import {loadTeam} from '../src/engine/team.ts';
 import {Game, publicLog} from '../src/ui/game.ts';
 import {transcript} from '../src/ui/transcript.ts';
 
-const teams = [loadTeam('teams/charizard-psyspam.txt'), loadTeam('teams/charizard-rain.txt')];
+const teams = [loadTeam('test/fixtures/charizard-psyspam.txt'), loadTeam('teams/charizard-rain.txt')];
 
 test('a whole game can be played through the page interface', () => {
   const game = new Game(teams[0], teams[1], 'heuristic');
