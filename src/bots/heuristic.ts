@@ -310,8 +310,10 @@ function asMega<T>(battle: any, pokemon: any[], judge: () => T): T {
 function previewRow(battle: any, side: number, mine: any, foes: any[]): number[] {
   const {weather, terrain} = battle.field;
   return foes.map(foe => {
-    const before = [mine, foe].map(p => ({p, status: p.status, boosts: p.boosts}));
+    const before = [mine, foe].map(p => ({p, status: p.status, boosts: p.boosts, species: p.species}));
     try {
+      // Palafin's first switch out turns it into its strong form for the rest of the game.
+      for (const p of [mine, foe]) if (p.ability === 'zerotohero') p.species = battle.dex.species.get('Palafin-Hero');
       battle.field.weather = WEATHER_ABILITY[mine.ability] ?? WEATHER_ABILITY[foe.ability] ?? weather;
       battle.field.terrain = TERRAIN_ABILITY[mine.ability] ?? TERRAIN_ABILITY[foe.ability] ?? terrain;
       open(battle, mine, foe);
@@ -320,9 +322,27 @@ function previewRow(battle: any, side: number, mine: any, foes: any[]): number[]
       return matchupAgainst(battle, side, estimator(battle, side), mine, [foe]);
     } finally {
       Object.assign(battle.field, {weather, terrain});
-      for (const {p, status, boosts} of before) Object.assign(p, {status, boosts});
+      for (const {p, status, boosts, species} of before) Object.assign(p, {status, boosts, species});
     }
   });
+}
+
+/**
+ * A Tatsugiri with Commander climbs into a Dondozo beside it, which then has +2 in every stat.
+ * Returns the two places in the team and how Dondozo fares with that boost, or null without the pair.
+ */
+function commanderPair(battle: any, side: number, mine: any[], foes: any[]) {
+  const user = mine.findIndex(m => m.ability === 'commander');
+  const host = mine.findIndex(m => m.species.baseSpecies === 'Dondozo');
+  if (user < 0 || host < 0) return null;
+  const dondozo = mine[host];
+  const boosts = dondozo.boosts;
+  try {
+    dondozo.boosts = {...boosts, atk: 2, def: 2, spa: 2, spd: 2, spe: 2};
+    return {user, host, row: previewRow(battle, side, dondozo, foes)};
+  } finally {
+    dondozo.boosts = boosts;
+  }
 }
 
 /**
@@ -333,24 +353,39 @@ function choosePreview(battle: any, side: number, legal: string[], random: () =>
   const mine: any[] = battle.sides[side].pokemon;
   const foes: any[] = battle.sides[1 - side].pokemon; // the whole six, as shown at preview
   // Opponents with a stone are all assumed to use it.
-  const [base, mega] = asMega(battle, foes, () => [
+  const [base, mega, commander] = asMega(battle, foes, () => [
     mine.map(m => previewRow(battle, side, m, foes)),
     mine.map(m => (m.canMegaEvo ? asMega(battle, [m], () => previewRow(battle, side, m, foes)) : null)),
-  ]);
+    commanderPair(battle, side, mine, foes),
+  ] as const);
   const extras = mine.map(m => m.moveSlots.reduce((sum: number, s: any) => sum + (LEAD_MOVES[s.id] ?? 0), 0));
 
-  const value = (picks: number[], rows: number[][]) => {
+  const value = (picks: number[], rows: number[][], leadRows = rows) => {
     const total = (row: number[]) => row.reduce((a, b) => a + b, 0);
     const coverage = foes.reduce((sum, _, f) => sum + Math.max(...rows.map(row => row[f])), 0) / foes.length;
     const depth = rows.reduce((sum, row) => sum + total(row), 0) / (foes.length * 4);
-    const lead = picks.slice(0, 2).reduce((sum, m, i) => sum + total(rows[i]) / foes.length + extras[m], 0);
+    const lead = picks.slice(0, 2).reduce((sum, m, i) => sum + total(leadRows[i]) / foes.length + extras[m], 0);
     return coverage * 2 + depth + lead * 0.5;
   };
   return pickBest(legal, choice => {
     const picks = [...choice.split(' ')[1]].map(n => Number(n) - 1);
     const plain = picks.map(m => base[m]!);
     const stones = picks.filter(m => mega[m]);
-    if (!stones.length) return value(picks, plain);
-    return Math.max(...stones.map(user => value(picks, picks.map(m => (m === user ? mega[m]! : base[m]!)))));
+    /** The picks' value with `user` Mega Evolving, counting Commander if the four allow it. */
+    const judge = (user?: number) => {
+      const rows = user === undefined ? plain : picks.map(m => (m === user ? mega[m]! : base[m]!));
+      // A Mega Tatsugiri loses Commander.
+      if (!commander || !picks.includes(commander.host) || !picks.includes(commander.user) || user === commander.user) {
+        return value(picks, rows);
+      }
+      const together = picks.map((m, i) => (m === commander.host ? commander.row : rows[i]));
+      // Led together, it starts at once, and Tatsugiri cannot be hit while inside.
+      if (picks.slice(0, 2).includes(commander.host) && picks.slice(0, 2).includes(commander.user)) {
+        return value(picks, together);
+      }
+      // Otherwise the two still have to meet on the field, so it counts for half.
+      return (value(picks, rows) + value(picks, together)) / 2;
+    };
+    return stones.length ? Math.max(...stones.map(judge)) : judge();
   }, random);
 }

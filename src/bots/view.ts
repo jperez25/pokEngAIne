@@ -21,8 +21,9 @@ export function parseChoice(battle: any, side: number, choice: string): Action[]
   });
 }
 
+/** The Pokemon in play. A Tatsugiri inside a Dondozo cannot act or be hit, so it does not count. */
 export const active = (battle: any, side: number): any[] =>
-  battle.sides[side].active.filter((p: any) => p && !p.fainted);
+  battle.sides[side].active.filter((p: any) => p && !p.fainted && !p.volatiles.commanding);
 
 export const hpFraction = (battle: any, p: any, viewer: number): number => {
   const known = knownStats(battle, p, viewer);
@@ -44,7 +45,9 @@ export function speed(battle: any, p: any, viewer: number, mega?: string, points
     p.volatiles.unburden) value *= 2;
   if (p.item === 'choicescarf') value *= 1.5;
   if (p.side.sideConditions.tailwind) value *= 2;
-  if (p.status === 'par') value *= 0.5;
+  if (ability === 'surgesurfer' && battle.field.terrain === 'electricterrain') value *= 2;
+  if (ability === 'quickfeet' && p.status) value *= 1.5;
+  else if (p.status === 'par') value *= 0.5;
   return value;
 }
 
@@ -115,7 +118,9 @@ export function estimator(battle: any, viewer: number) {
       } else {
         const result = damage(battle, attacker, defender, move.id,
           {viewer, megaAttacker: mega ? attacker.canMegaEvo || undefined : undefined});
-        const accuracy = move.accuracy === true ? 1 : move.accuracy / 100;
+        const sure = move.accuracy === true || attacker.ability === 'noguard' || defender.ability === 'noguard' ||
+          (mega && battle.dex.species.get(attacker.canMegaEvo).abilities[0] === 'No Guard');
+        const accuracy = sure ? 1 : move.accuracy / 100;
         // Two-turn moves are worth half unless their weather lets them fire at once.
         const weather = battle.field.effectiveWeather();
         const waits = move.flags.charge && !(move.id.startsWith('solar') && weather === 'sunnyday') &&
@@ -140,6 +145,8 @@ export function targetsOf(battle: any, side: number, slot: number, move: any, ta
   if (move.target === 'allAdjacent') return [...foes, ...partner];
   if (target < 0) return partner.filter(t => t.p.position === -target - 1);
   if (target > 0) {
+    // An attack aimed at a commanding Tatsugiri misses.
+    if (battle.sides[1 - side].active[target - 1]?.volatiles.commanding) return [];
     const chosen = foes.filter(t => t.p.position === target - 1);
     return chosen.length ? chosen : foes.slice(0, 1);
   }
