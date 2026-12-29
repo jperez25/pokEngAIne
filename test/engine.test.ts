@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {loadTeam} from '../src/engine/team.ts';
+import {checkTeam, loadTeam} from '../src/engine/team.ts';
 import {cloneBattle, createBattle, playGame, type Seed} from '../src/engine/battle.ts';
 import {legalChoices} from '../src/engine/choices.ts';
 import {randomBot} from '../src/bots/random.ts';
@@ -63,4 +63,12 @@ test('replacement choices are all accepted by the simulator', () => {
     }
   }
   assert.ok(checked > 100);
+});
+
+test('a Mega ability on a team sheet is not given to the unevolved Pokemon', () => {
+  const team = loadTeam('teams/charizard-rain.txt');
+  const charizard = team.find((s: any) => s.species === 'Charizard');
+  charizard.ability = 'Drought';
+  assert.equal(checkTeam(team), null);
+  assert.equal(charizard.ability, 'Blaze');
 });

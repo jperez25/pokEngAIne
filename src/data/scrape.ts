@@ -1,7 +1,8 @@
 // Collects Regulation M-D tournament teams from the public Limitless API.
 // Usage: npm run scrape   (responses are cached in data/raw, so reruns are cheap)
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {PS, FORMAT} from '../engine/ps.ts';
+import {PS} from '../engine/ps.ts';
+import {checkTeam} from '../engine/team.ts';
 import {guessSpread} from './spread.ts';
 import type {PoolTeam} from './pool.ts';
 
@@ -44,7 +45,6 @@ function toSet(entry: any) {
   };
 }
 
-const validator = new PS.TeamValidator(FORMAT);
 mkdirSync('data/raw', {recursive: true});
 
 const tournaments = (await get('/tournaments?game=VGC&limit=1000'))
@@ -60,7 +60,7 @@ for (const [index, tournament] of tournaments.entries()) {
   for (const entry of JSON.parse(readFileSync(cache, 'utf8'))) {
     if (entry.decklist?.length !== 6) continue;
     const team = entry.decklist.map(toSet);
-    if (validator.validateTeam(structuredClone(team))) {
+    if (checkTeam(team)) {
       rejected++;
       continue;
     }
