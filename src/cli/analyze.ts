@@ -1,7 +1,8 @@
 // Usage: npm run analyze -- teams/mine.txt [bot] [--games 2000] [--seed 1] [--pool data/teams.json] [--vary-speed]
-//        [--part all|train|holdout]  [--bring Farigiraf,Torkoal]  (always among the four, to test a Pokemon the bot leaves home)
+//        [--part all|train|holdout]  [--losses 5]  (save that many lost games as transcripts)
+//        [--bring Farigiraf,Torkoal]  (always among the four, to test a Pokemon the bot leaves home)
 // Plays the team against random tournament teams, one bot on both sides, and writes a report to logs/analysis/.
-import {mkdirSync, writeFileSync} from 'node:fs';
+import {mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {basename, extname} from 'node:path';
 import {parseArgs} from 'node:util';
 import {describe} from '../analyzer/opponent.ts';
@@ -10,12 +11,13 @@ import {bringPlaces, playMatchups} from '../analyzer/run.ts';
 import {BOTS} from '../bots/index.ts';
 import {loadPool, poolPart} from '../data/pool.ts';
 import {loadTeam} from '../engine/team.ts';
+import {transcript} from '../ui/transcript.ts';
 
 const {values, positionals} = parseArgs({
   allowPositionals: true,
   options: {
     games: {type: 'string', default: '2000'}, seed: {type: 'string', default: '1'},
-    pool: {type: 'string', default: 'data/teams.json'}, part: {type: 'string', default: 'all'}, 'vary-speed': {type: 'boolean', default: false}, bring: {type: 'string'},
+    pool: {type: 'string', default: 'data/teams.json'}, part: {type: 'string', default: 'all'}, 'vary-speed': {type: 'boolean', default: false}, bring: {type: 'string'}, losses: {type: 'string', default: '0'},
   },
 });
 const [path, bot = 'heuristic'] = positionals;
@@ -28,7 +30,7 @@ const pairs = Math.ceil(Number(values.games) / 2);
 const matchups: Matchup[] = [];
 const bring = bringPlaces(team, values.bring);
 const forced = bring.map(place => team[place].species);
-const job = {bot, team, opponents, seed: Number(values.seed), varySpeed: values['vary-speed'], bring};
+const job = {bot, team, opponents, seed: Number(values.seed), varySpeed: values['vary-speed'], bring, logs: Number(values.losses) > 0};
 const opposing = opponents.map(describe);
 const out = `logs/analysis/${basename(path, extname(path))}-${bot}${forced.length ? `-bring-${forced.join('-').toLowerCase()}` : ''}.md`;
 mkdirSync('logs/analysis', {recursive: true});
@@ -57,3 +59,18 @@ clearInterval(timer);
 
 console.log(save());
 console.log(`Saved to ${out}`);
+
+if (Number(values.losses) > 0) {
+  // The first losses in schedule order, so that they are not picked for being unusual.
+  const lost = matchups.flatMap(m => m.games.map((game, place) => ({game, place, foe: opposing[m.opponent]})))
+    .filter(({game}) => game.score === 0).slice(0, Number(values.losses));
+  const folder = out.replace(/\.md$/, '-losses');
+  rmSync(folder, {recursive: true, force: true});
+  mkdirSync(folder, {recursive: true});
+  for (const [i, {game, place, foe}] of lost.entries()) {
+    const brought = game.brought.map(n => team[n].species).join(', ');
+    writeFileSync(`${folder}/${i + 1}.txt`, `Your four, leads first: ${brought}\nFoe's six: ${foe.species.join(', ')}\n\n` +
+      transcript(game.log!, place ? 'p2' : 'p1'));
+  }
+  console.log(`Saved ${lost.length} lost games to ${folder}/`);
+}

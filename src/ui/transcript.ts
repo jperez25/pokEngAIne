@@ -3,8 +3,9 @@
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {publicLog, type Game} from './game.ts';
 
-export function transcript(log: string[]): string {
-  const who = (s: string) => s.replace(/^p1[ab]?: /, 'Your ').replace(/^p2[ab]?: /, 'Foe ');
+/** `you` is the side called "Your". */
+export function transcript(log: string[], you: 'p1' | 'p2' = 'p1'): string {
+  const who = (s: string) => s.replace(/^(p[12])[ab]?: /, (_, side) => (side === you ? 'Your ' : 'Foe '));
   const out: string[] = [];
   for (const line of log) {
     const [, kind, a = '', b = '', c = ''] = line.split('|');
@@ -31,10 +32,10 @@ export function transcript(log: string[]): string {
       '-weather': () => (line.includes('[upkeep]') ? '' : `  Weather: ${a}`),
       '-fieldstart': () => `  ${a} started`,
       '-fieldend': () => `  ${a} ended`,
-      '-sidestart': () => `  ${b} on ${a.startsWith('p1') ? 'your' : 'the foe'} side`,
+      '-sidestart': () => `  ${b} on ${a.startsWith(you) ? 'your' : 'the foe'} side`,
       '-ability': () => `  ${who(a)}'s ${b}`,
       '-enditem': () => `  ${who(a)} used up ${b}`,
-      win: () => `\n${a} won`,
+      win: () => `\n${a === you.toUpperCase() ? 'You' : a === 'P1' || a === 'P2' ? 'The foe' : a} won`,
     };
     const described = text[kind]?.();
     if (described) out.push(described);

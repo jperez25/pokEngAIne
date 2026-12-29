@@ -17,6 +17,8 @@ export interface GameRecord {
   /** Places in the team of the four brought, the two leads first. */
   brought: number[];
   mons: MonGame[];
+  /** The public events, kept only when the run asks for them. */
+  log?: string[];
 }
 
 const SUPPORT = new Set(['Tailwind', 'Trick Room', 'Icy Wind', 'Electroweb', 'Thunder Wave', 'Follow Me', 'Rage Powder', 'Fake Out', 'Helping Hand']);

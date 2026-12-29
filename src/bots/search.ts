@@ -122,12 +122,13 @@ export function judge(payoff: number[][], likely: number[]): {scores: number[]; 
   return {scores, mix};
 }
 
-function simulate(
-  snapshot: string, dice: [number, number, number, number], side: number, own: string, reply: string,
-): number {
+export type Dice = [number, number, number, number];
+
+/** Plays one pair of choices on a copy of the position. `accepted` is false if the game refused one. */
+export function advance(snapshot: string, dice: Dice, side: number, own: string, reply: string) {
   const battle = restoreBattle(snapshot, dice);
   const accepted = battle.choose(battle.sides[side].id, own) && battle.choose(battle.sides[1 - side].id, reply);
-  if (!accepted) return evaluatePosition(battle, side) - 1; // hidden trapping or disabling
+  if (!accepted) return {battle, accepted};
   // Finish switches in the middle of a turn (U-turn, Parting Shot) with the first option.
   while (!battle.ended && battle.requestState === 'switch' && battle.midTurn) {
     let moved = false;
@@ -137,5 +138,11 @@ function simulate(
     }
     if (!moved) break;
   }
-  return evaluatePosition(battle, side);
+  return {battle, accepted};
+}
+
+export function simulate(snapshot: string, dice: Dice, side: number, own: string, reply: string): number {
+  const {battle, accepted} = advance(snapshot, dice, side, own, reply);
+  // A refusal means hidden trapping or disabling.
+  return evaluatePosition(battle, side) - (accepted ? 0 : 1);
 }

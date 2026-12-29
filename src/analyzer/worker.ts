@@ -4,6 +4,7 @@ import {BOTS} from '../bots/index.ts';
 import type {Bot} from '../bots/types.ts';
 import {seededRandom} from '../bots/random.ts';
 import {rerollSpeed} from '../bench/speed.ts';
+import {publicLog} from '../ui/game.ts';
 import {readLog} from './record.ts';
 import {alwaysBring} from './bring.ts';
 import type {Matchup} from './report.ts';
@@ -17,9 +18,11 @@ export interface Job {
   varySpeed: boolean;
   /** Places in the analyzed team that must be among the four. */
   bring: number[];
+  /** Keep each game's public events, for transcripts. */
+  logs?: boolean;
 }
 
-const {bot, team, opponents, seed, varySpeed, bring} = workerData as Job;
+const {bot, team, opponents, seed, varySpeed, bring, logs} = workerData as Job;
 
 /** Plays one matchup, once on each side of the field, each time the main thread asks. */
 parentPort!.on('message', (pair: number | null) => {
@@ -41,6 +44,7 @@ parentPort!.on('message', (pair: number | null) => {
         turns: played.turns,
         brought: [...played.choices[place][0].split(' ')[1]].map(n => Number(n) - 1),
         mons: readLog(played.log, place ? 'p2' : 'p1', names),
+        ...(logs && {log: publicLog(battle.log)}),
       });
     } catch (error) {
       result.errors.push(`pair ${pair}: ${(error as Error).stack}`);
